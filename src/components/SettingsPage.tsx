@@ -1,7 +1,7 @@
 import { changeMasterPassword, deriveLogin, fingerprint } from '../core/index.js';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { api, errorMessage, UserError } from '../api';
-import { APP_NAME, APP_VERSION, MIN_MASTER_PASSWORD } from '../config';
+import { APP_BUILD, APP_NAME, MIN_MASTER_PASSWORD } from '../config';
 import { fmtDate, getLocale, isLocale, LOCALES, setLocale, t, tp, useLocale } from '../i18n';
 import type { Session } from '../session';
 import { setThemePref, useThemePref, type ThemePref } from '../theme';
@@ -1071,7 +1071,7 @@ export function SettingsPage(props: Props) {
               </button>
             </>
           )}
-          <span className="gh-version">{APP_NAME} · {t('set.version', { version: APP_VERSION })}</span>
+          <span className="gh-version">{APP_NAME} · {t('set.version', { version: APP_BUILD })}</span>
         </nav>
 
         <section className="gh-content">
