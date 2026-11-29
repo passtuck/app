@@ -13,7 +13,7 @@ import { currentUnlockMethod } from './unlock';
 import type { Session } from './session';
 import { getLocale, isLocale, setLocale, t, useLocale } from './i18n';
 import { api } from './api';
-import { isLinkRequest, parseLinkHash, type LinkRequest } from './extensionLink';
+import { isLinkRequest, type LinkRequest } from './extensionLink';
 
 type Link = { kind: 'request' | 'invite'; id: string; token: string };
 
@@ -27,9 +27,6 @@ function parseLink(): Link | null {
 const initialLink = parseLink();
 if (initialLink?.kind === 'invite') history.replaceState(null, '', '/');
 
-const initialLinkRequest = parseLinkHash(location.hash);
-if (initialLinkRequest) history.replaceState(null, '', location.pathname + location.search);
-
 export function App() {
   useLocale();
   const [session, setSession] = useState<Session | null>(null);
@@ -39,11 +36,15 @@ export function App() {
   const [invite, setInvite] = useState(initialLink?.kind === 'invite' ? initialLink : null);
   const [authIntent, setAuthIntent] = useState<{ intent: AuthIntent; n: number }>({ intent: { kind: 'unlock' }, n: 0 });
   const [noLock, setNoLock] = useState(false);
-  const [linkRequest, setLinkRequest] = useState<LinkRequest | null>(initialLinkRequest);
+  const [linkRequest, setLinkRequest] = useState<LinkRequest | null>(null);
+  const handledLinks = useRef(new Set<string>());
 
   useEffect(() => {
     const onMessage = (e: MessageEvent) => {
-      if (e.source === window && e.origin === location.origin && isLinkRequest(e.data)) setLinkRequest(e.data);
+      if (e.source === window && e.origin === location.origin && isLinkRequest(e.data) && !handledLinks.current.has(e.data.state)) {
+        const request = e.data;
+        setLinkRequest((cur) => (cur?.state === request.state ? cur : request));
+      }
     };
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
@@ -168,7 +169,10 @@ export function App() {
           />
         )}
       </div>
-      {session && linkRequest && <ExtensionLinkDialog key={linkRequest.state} session={session} request={linkRequest} onClose={() => setLinkRequest(null)} />}
+      {session && linkRequest && <ExtensionLinkDialog key={linkRequest.state} session={session} request={linkRequest} onClose={() => {
+            handledLinks.current.add(linkRequest.state);
+            setLinkRequest(null);
+          }} />}
       <ConfirmHost />
     </>
   );

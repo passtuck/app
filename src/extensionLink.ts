@@ -4,7 +4,6 @@ import type { ThemePref } from './theme';
 export const LINK_REQUEST = 'passtuck:link-request';
 export const LINK_RESPONSE = 'passtuck:link-response';
 export const LINK_RESULT = 'passtuck:link-result';
-export const LINK_HASH = 'extension-link';
 
 export interface LinkRequest {
   type: typeof LINK_REQUEST;
@@ -52,14 +51,4 @@ export function isLinkResponse(v: unknown): v is LinkResponse {
 export function isLinkResult(v: unknown, state: string): v is LinkResult {
   const r = v as LinkResult | null;
   return !!r && r.type === LINK_RESULT && r.state === state && typeof r.ok === 'boolean';
-}
-
-export function linkHash(req: Omit<LinkRequest, 'type'>): string {
-  return `#${new URLSearchParams({ [LINK_HASH]: req.state, key: req.publicKey })}`;
-}
-
-export function parseLinkHash(hash: string): LinkRequest | null {
-  const params = new URLSearchParams(hash.replace(/^#/, ''));
-  const req = { type: LINK_REQUEST, state: params.get(LINK_HASH) ?? '', publicKey: params.get('key') ?? '' };
-  return isLinkRequest(req) ? req : null;
 }
