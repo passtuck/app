@@ -31,6 +31,8 @@ media.addEventListener('change', () => {
 
 apply();
 
+export const isThemePref = isPref;
+
 export function getThemePref(): ThemePref {
   return pref;
 }

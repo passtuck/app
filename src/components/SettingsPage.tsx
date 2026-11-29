@@ -716,7 +716,7 @@ function MiniApp({ mode }: { mode: 'light' | 'dark' }) {
   );
 }
 
-function ThemePicker() {
+function ThemePicker({ token }: { token: string }) {
   const theme = useThemePref();
   return (
     <div className="gh-field">
@@ -724,7 +724,11 @@ function ThemePicker() {
       <div className="theme-picker" role="radiogroup" aria-label={t('set.theme')}>
         {THEMES.map((id) => (
           <label key={id} className={`theme-option${theme === id ? ' active' : ''}`}>
-            <input type="radio" name="theme" value={id} checked={theme === id} onChange={() => setThemePref(id)} />
+            <input type="radio" name="theme" value={id} checked={theme === id} onChange={() => {
+                setThemePref(id);
+                api.setTheme(token, id).catch(() => {});
+              }}
+            />
             <span className={`theme-shot ${id}`} aria-hidden="true">
               {id === 'system' ? (
                 <>
@@ -752,11 +756,11 @@ function ThemePicker() {
   );
 }
 
-function AppearanceSection({ showIcons, onChange }: { showIcons: boolean; onChange: (v: boolean) => void }) {
+function AppearanceSection({ token, showIcons, onChange }: { token: string; showIcons: boolean; onChange: (v: boolean) => void }) {
   return (
     <>
       <Heading>{t('set.nav.appearance')}</Heading>
-      <ThemePicker />
+      <ThemePicker token={token} />
       <Sub>{t('set.display')}</Sub>
       <Toggle id="set-icons" title={t('set.siteIcons')} hint={t('set.siteIconsHint')} checked={showIcons} onChange={onChange} />
     </>
@@ -1077,7 +1081,7 @@ export function SettingsPage(props: Props) {
         <section className="gh-content">
           {section === 'profile' && <ProfileSection session={session} version={avatarVersion} onChanged={onAvatarChanged} />}
           {section === 'security' && <SecuritySection session={session} onOrgChanged={onOrgChanged} onPasswordChanged={onPasswordChanged} />}
-          {section === 'appearance' && <AppearanceSection showIcons={showIcons} onChange={onShowIconsChange} />}
+          {section === 'appearance' && <AppearanceSection token={session.token} showIcons={showIcons} onChange={onShowIconsChange} />}
           {section === 'import' && state && (
             <>
               <Heading>{t('set.nav.data')}</Heading>

@@ -1,6 +1,7 @@
 import type { ItemType, KdfParams } from './core/index.js';
 import { t, type Key } from './i18n';
 import { cached } from './offline';
+import type { ThemePref } from './theme';
 
 declare global {
   interface Window {
@@ -261,6 +262,7 @@ export const api = {
       email: string;
       twoFactorEnabled: boolean;
       locale: string | null;
+      theme: ThemePref | null;
       avatarVersion: number | null;
       totpPolicy: 'always' | 'new_ip';
       recoveryCreatedAt: string | null;
@@ -301,6 +303,7 @@ export const api = {
     request<{ avatarVersion: number }>('PUT', `/api/orgs/${orgId}/avatar`, { token, body: { image } }),
   deleteOrgAvatar: (token: T, orgId: string) => request<{ ok: true }>('DELETE', `/api/orgs/${orgId}/avatar`, { token }),
   setLocale: (token: T, locale: string) => request<{ ok: true }>('PUT', '/api/me/locale', { token, body: { locale } }),
+  setTheme: (token: T, theme: ThemePref) => request<{ ok: true }>('PUT', '/api/me/theme', { token, body: { theme } }),
   setup2fa: (token: T) => request<{ otpauth: string; secret: string; qr: string }>('POST', '/api/2fa/setup', { token, body: {} }),
   enable2fa: (token: T, code: string) => request<{ ok: true; backupCodes: string[] }>('POST', '/api/2fa/enable', { token, body: { code } }),
   backupCodes: (token: T, authHash: string) => request<{ codes: string[] }>('POST', '/api/2fa/backup-codes', { token, body: { authHash } }),

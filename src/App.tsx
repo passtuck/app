@@ -13,6 +13,7 @@ import { currentUnlockMethod } from './unlock';
 import type { Session } from './session';
 import { getLocale, isLocale, setLocale, t, useLocale } from './i18n';
 import { api } from './api';
+import { getThemePref, isThemePref, setThemePref } from './theme';
 import { isLinkRequest, type LinkRequest } from './extensionLink';
 
 type Link = { kind: 'request' | 'invite'; id: string; token: string };
@@ -58,7 +59,11 @@ export function App() {
         setOthers(rest.filter((o) => o.email !== s.email));
         api
           .me(s.token)
-          .then((me) => isLocale(me.locale) && setLocale(me.locale))
+          .then((me) => {
+            if (isLocale(me.locale)) setLocale(me.locale);
+            if (isThemePref(me.theme)) setThemePref(me.theme);
+            else api.setTheme(s.token, getThemePref()).catch(() => {});
+          })
           .catch(() => {});
       }
       setRestoring(false);
@@ -91,6 +96,13 @@ export function App() {
     setNotice(null);
     if (isLocale(s.locale)) setLocale(s.locale);
     else api.setLocale(s.token, getLocale()).catch(() => {});
+    api
+      .me(s.token)
+      .then(async (me) => {
+        if (isThemePref(me.theme)) setThemePref(me.theme);
+        else await api.setTheme(s.token, getThemePref());
+      })
+      .catch(() => {});
     setOthers((prev) => prev.filter((o) => o.email !== s.email));
     setSession(s);
   }, []);
