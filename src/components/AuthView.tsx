@@ -607,6 +607,18 @@ export function AuthView({
           }}
         />
 
+        {mode === 'register' && <StrengthMeter value={password} />}
+
+        {mode === 'register' && (
+          <PasswordField label={t('auth.repeatPassword')} autoComplete="new-password" value={confirm} onChange={setConfirm} />
+        )}
+
+        {error && <p className="error">{error}</p>}
+
+        <button className="primary" type="submit" disabled={busy !== null}>
+          {busy ?? (mode === 'login' ? t('auth.signIn') : t('auth.createAccount'))}
+        </button>
+
         {mode === 'login' && (
           <button
             type="button"
@@ -619,18 +631,6 @@ export function AuthView({
             {t('rec.forgot')}
           </button>
         )}
-
-        {mode === 'register' && <StrengthMeter value={password} />}
-
-        {mode === 'register' && (
-          <PasswordField label={t('auth.repeatPassword')} autoComplete="new-password" value={confirm} onChange={setConfirm} />
-        )}
-
-        {error && <p className="error">{error}</p>}
-
-        <button className="primary" type="submit" disabled={busy !== null}>
-          {busy ?? (mode === 'login' ? t('auth.signIn') : t('auth.createAccount'))}
-        </button>
 
         <p className="auth-switch">
           {unlocking ? (

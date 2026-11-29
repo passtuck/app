@@ -3933,9 +3933,9 @@ label.secret-confirm {
   font-weight: 600;
 }
 button.forgot-link {
-  justify-self: end;
-  margin-top: -0.35rem;
-  font-size: 0.82rem;
+  justify-self: center;
+  margin-top: -0.25rem;
+  font-size: 0.85rem;
 }
 .recovery-input {
   letter-spacing: 0.03em;
