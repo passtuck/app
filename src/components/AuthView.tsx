@@ -444,7 +444,7 @@ export function AuthView({
 
   if (unlocking && (autoOpening || (device && !useMaster))) {
     const pin = device?.method === 'pin';
-    const oneClick = device?.method === 'none';
+    const oneClick = device?.method === 'none' || device?.method === 'passkey';
     return (
       <main className="auth">
         <AuthScenery />
@@ -453,7 +453,7 @@ export function AuthView({
           <div className="auth-brand">
             <Wordmark height={58} title={APP_NAME} />
             <h1>{t('auth.welcomeBack')}</h1>
-            <p>{autoOpening ? t('auth.busyOpening') : oneClick ? t('auth.lockedText') : pin ? t('auth.pinText') : t('auth.codeText')}</p>
+            <p>{autoOpening ? t('auth.busyOpening') : device?.method === 'passkey' ? t('auth.passkeyText') : oneClick ? t('auth.lockedText') : pin ? t('auth.pinText') : t('auth.codeText')}</p>
           </div>
           <div className="account-chip">
             <Avatar name={account!} />

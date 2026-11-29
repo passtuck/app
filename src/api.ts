@@ -266,10 +266,18 @@ export const api = {
       { token },
     ),
   setTotpPolicy: (token: T, policy: 'always' | 'new_ip') => request<{ ok: true }>('PUT', '/api/me/totp-policy', { token, body: { policy } }),
-  createUnlockDevice: (token: T, body: { method: 'none' } | { method: 'pin'; pin: string } | { method: 'totp' }) =>
+  createUnlockDevice: (
+    token: T,
+    body:
+      | { method: 'none' }
+      | { method: 'pin'; pin: string }
+      | { method: 'totp' }
+      | { method: 'passkey'; passkey: { credentialId: string; publicKey: string; alg: number; clientData: string } },
+  ) =>
     request<{ id: string; secret: string }>('POST', '/api/unlock-devices', { token, body }),
   deleteUnlockDevice: (token: T, id: string) => request<{ ok: true }>('DELETE', `/api/unlock-devices/${id}`, { token }),
-  unlockDevice: (id: string, body: { pin?: string; code?: string; secret?: string }) =>
+  unlockChallenge: (id: string) => request<{ challenge: string }>('POST', `/api/unlock-devices/${id}/challenge`, { body: {} }),
+  unlockDevice: (id: string, body: { pin?: string; code?: string; secret?: string; passkey?: { clientData: string; authData: string; signature: string } }) =>
     request<{
       secret: string;
       token: string;
@@ -489,6 +497,7 @@ const KNOWN = new Set([
   'already_registered',
   'not_a_member',
   'invalid_pin',
+  'invalid_passkey',
   'unlock_revoked',
   'totp_not_enabled',
   'invalid_recovery',

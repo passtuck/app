@@ -19,7 +19,7 @@ import { StrengthMeter } from './StrengthMeter';
 import { AUTO_LOCK_CHOICES, setAutoLockMinutes, useAutoLockMinutes } from '../autolock';
 import { Dialog } from './Dialog';
 import type { UnlockMethod } from '../persist';
-import { currentUnlockMethod, setUnlockMethod } from '../unlock';
+import { currentUnlockMethod, passkeySupported, setUnlockMethod } from '../unlock';
 
 export type Section = 'profile' | 'security' | 'appearance' | 'team' | 'import';
 
@@ -457,6 +457,7 @@ const UNLOCK_METHODS: { id: UnlockMethod; icon: IconName; title: Parameters<type
   { id: 'none', icon: 'shield', title: 'unl.none', hint: 'unl.noneHint' },
   { id: 'pin', icon: 'grid', title: 'unl.pin', hint: 'unl.pinHint' },
   { id: 'totp', icon: 'clock', title: 'unl.totp', hint: 'unl.totpHint' },
+  { id: 'passkey', icon: 'fingerprint', title: 'unl.passkey', hint: 'unl.passkeyHint' },
   { id: 'password', icon: 'key', title: 'unl.password', hint: 'unl.passwordHint' },
 ];
 
@@ -529,7 +530,7 @@ function UnlockBlock({ session }: { session: Session }) {
     <>
       <p className="gh-note">{t('unl.hint')}</p>
       <div className="unlock-options" role="radiogroup" aria-label={t('unl.title')}>
-        {UNLOCK_METHODS.map((o) => {
+        {UNLOCK_METHODS.filter((o) => o.id !== 'passkey' || passkeySupported() || method === 'passkey').map((o) => {
           const off = o.id === 'totp' && !tfa;
           return (
             <button

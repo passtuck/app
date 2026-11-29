@@ -133,7 +133,7 @@ export function forgetAccount(email: string): void {
   saveAccounts(rememberedAccounts().filter((e) => e !== email));
 }
 
-export type UnlockMethod = 'password' | 'none' | 'pin' | 'totp';
+export type UnlockMethod = 'password' | 'none' | 'pin' | 'totp' | 'passkey';
 
 export interface UnlockRecord {
   email: string;
@@ -142,6 +142,7 @@ export interface UnlockRecord {
   deviceId: string;
   sealed: string;
   secret?: string;
+  credentialId?: string;
 }
 
 export async function getUnlock(email: string): Promise<UnlockRecord | null> {
