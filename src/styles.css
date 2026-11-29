@@ -4728,3 +4728,116 @@ button.card-eye:hover:not(:disabled) {
   font-size: 0.78rem;
   color: var(--warn);
 }
+.card-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 380px) minmax(0, 1fr);
+  gap: 1.25rem;
+  align-items: stretch;
+}
+.card-layout > .card-visual {
+  width: 100%;
+  margin: 0;
+}
+.card-panel {
+  display: grid;
+  align-content: start;
+  gap: 0.75rem;
+  min-width: 0;
+}
+.card-status {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.75rem 0.9rem;
+  border-radius: 10px;
+  background: var(--ok-soft);
+  color: var(--ok);
+  font-weight: 600;
+  font-size: 0.92rem;
+}
+.card-status.soon {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+.card-status.expired {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+.card-status:not(.valid):not(.soon):not(.expired) {
+  background: var(--raise-2);
+  color: var(--text-2);
+}
+.card-quick {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(230px, 100%), 1fr));
+  gap: 0.5rem;
+}
+button.quick-copy {
+  height: auto;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.65rem;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+  color: var(--text);
+  font-weight: 400;
+  text-align: left;
+  white-space: normal;
+  min-width: 0;
+  transition:
+    border-color 0.12s,
+    background 0.12s;
+}
+button.quick-copy:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+button.quick-copy:active:not(:disabled) {
+  transform: scale(0.99);
+}
+button.quick-copy > .icon {
+  flex: none;
+  color: var(--text-3);
+}
+button.quick-copy:hover > .icon {
+  color: var(--accent-text);
+}
+.quick-copy-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+.quick-copy-text {
+  flex: 1;
+  display: grid;
+  gap: 0.05rem;
+  min-width: 0;
+}
+.quick-copy-label {
+  font-weight: 600;
+  font-size: 0.88rem;
+}
+.quick-copy-hint {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.78rem;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+@container (max-width: 720px) {
+  .card-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .card-layout > .card-visual {
+    max-width: 380px;
+  }
+}

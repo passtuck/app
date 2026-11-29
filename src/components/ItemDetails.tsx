@@ -7,7 +7,7 @@ import { Icon, type IconName } from './Icon';
 import { passwordStrength, StrengthBadge } from './StrengthMeter';
 import { CardVisual, cardFromMeta, EntryIcon } from './CardVisual';
 import { TotpCode } from './TotpCode';
-import { fieldLabel, fmtDateTime, t, typeLabel, type Key } from '../i18n';
+import { fieldLabel, fmtDateTime, t, tp, typeLabel, type Key } from '../i18n';
 
 interface Props {
   item: DecryptedItem;
@@ -46,6 +46,54 @@ export const FIELD_ICON: Record<string, IconName> = {
   pin: 'grid',
   bank: 'briefcase',
 };
+
+function monthsLeft(expiry: string, now = new Date()): number | null {
+  const m = /^(\d{2})\/(\d{2})$/.exec(expiry.trim());
+  if (!m) return null;
+  return (2000 + Number(m[2]) - now.getFullYear()) * 12 + Number(m[1]) - (now.getMonth() + 1);
+}
+
+function ExpiryStatus({ value }: { value?: string }) {
+  const months = value ? monthsLeft(value) : null;
+  if (months === null) {
+    return (
+      <div className="card-status">
+        <Icon name="clock" size={18} />
+        <span>{t('card.noExpiry')}</span>
+      </div>
+    );
+  }
+  const state = months < 0 ? 'expired' : months <= 1 ? 'soon' : 'valid';
+  const text =
+    months < 0
+      ? t('card.expired')
+      : months === 0
+        ? t('card.lastMonth')
+        : months >= 12
+          ? tp('card.validYears', Math.floor(months / 12))
+          : tp('card.validMonths', months);
+  return (
+    <div className={`card-status ${state}`}>
+      <Icon name={state === 'valid' ? 'check' : 'alert'} size={18} />
+      <span>{text}</span>
+    </div>
+  );
+}
+
+function QuickCopy({ icon, label, hint, onClick }: { icon: IconName; label: string; hint?: string; onClick: () => void }) {
+  return (
+    <button type="button" className="quick-copy" onClick={onClick}>
+      <span className="quick-copy-icon">
+        <Icon name={icon} size={16} />
+      </span>
+      <span className="quick-copy-text">
+        <span className="quick-copy-label">{label}</span>
+        {hint && <span className="quick-copy-hint">{hint}</span>}
+      </span>
+      <Icon name="copy" size={15} />
+    </button>
+  );
+}
 
 function ExpiryBadge({ value }: { value: string }) {
   const state = expiryState(value);
@@ -107,6 +155,74 @@ export function ItemDetails({ item, loadSecret, onEvent, onBack, onCopy, onEdit,
 
   const publicFields = template.fields.filter((f) => !f.secret && item.meta.fields[f.key]);
   const secretFields = template.fields.filter((f) => f.secret && (!item.meta.secretKeys || item.meta.secretKeys.includes(f.key)));
+  const isCard = item.meta.type === 'card';
+  const ordered = template.fields.filter((f) => (f.secret ? secretFields.includes(f) : publicFields.includes(f)) && !(isCard && f.key === 'cardNumber'));
+  const numberField = secretFields.find((f) => f.key === 'cardNumber');
+  const cvvField = secretFields.find((f) => f.key === 'cvv');
+  const expiryField = publicFields.find((f) => f.key === 'expiry');
+  const holderField = publicFields.find((f) => f.key === 'cardholder');
+
+  function renderPublic(f: FieldDef) {
+    const v = item.meta.fields[f.key]!;
+    const link = f.kind === 'url' ? safeHttpUrl(v) : null;
+    return (
+      <Row key={f.key} icon={FIELD_ICON[f.key] ?? 'note'} label={fieldLabel(f)} onClick={() => copyPublic(f, v)}>
+        {link ? (
+          <a
+            className="value link-value"
+            href={link}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={(e) => {
+              e.stopPropagation();
+              onEvent('open', f.key);
+            }}
+          >
+            {v}
+          </a>
+        ) : (
+          <span className="value">{v}</span>
+        )}
+        {f.kind === 'expiry' && <ExpiryBadge value={v} />}
+        <RowAction icon="copy" label={t('common.copy')} onClick={() => copyPublic(f, v)} />
+      </Row>
+    );
+  }
+
+  function renderSecret(f: FieldDef) {
+    const loaded = secret !== null;
+    const v = secret?.fields[f.key];
+    if (loaded && !v) return null;
+    const isShown = shown.has(f.key);
+    if (f.kind === 'totp') {
+      return (
+        <Row key={f.key} icon="clock" label={fieldLabel(f)}>
+          {isShown && v ? (
+            <TotpCode
+              value={v}
+              onCopy={(code) => {
+                onCopy(code, t('set.tfaCode'));
+                onEvent('copy', 'totp');
+              }}
+            />
+          ) : (
+            <span className="value muted">{t('item.clickToShowCode')}</span>
+          )}
+          <RowAction icon={isShown ? 'eyeOff' : 'eye'} label={t('item.showCode')} onClick={() => toggle(f)} />
+        </Row>
+      );
+    }
+    return (
+      <Row key={f.key} icon={FIELD_ICON[f.key] ?? 'key'} label={fieldLabel(f)} onClick={() => copySecret(f)}>
+        <span className={`value mono${f.kind === 'textarea' && isShown ? ' pre' : ''}${isShown && v ? '' : ' masked'}`}>
+          {isShown && v ? (f.kind === 'cardNumber' ? formatCardNumber(v) : v) : f.kind === 'code' ? '•'.repeat(4) : '•'.repeat(12)}
+        </span>
+        {f.kind === 'password' && <StrengthBadge level={v ? passwordStrength(v) : item.meta.strength?.[f.key]} />}
+        <RowAction icon={isShown ? 'eyeOff' : 'eye'} label={isShown ? t('common.hide') : t('common.show')} onClick={() => toggle(f)} />
+        <RowAction icon="copy" label={t('common.copy')} onClick={() => copySecret(f)} />
+      </Row>
+    );
+  }
 
   return (
     <article className="detail">
@@ -186,83 +302,35 @@ export function ItemDetails({ item, loadSecret, onEvent, onBack, onCopy, onEdit,
           </div>
         )}
 
-        {item.meta.type === 'card' && (
-          <CardVisual
-            data={{ ...cardFromMeta(item.meta), number: shown.has('cardNumber') ? (secret?.fields.cardNumber ?? null) : null }}
-            revealed={shown.has('cardNumber')}
-            onToggle={
-              secretFields.some((f) => f.key === 'cardNumber') ? () => toggle(secretFields.find((f) => f.key === 'cardNumber')!) : undefined
-            }
-          />
+        {isCard && (
+          <div className="card-layout">
+            <CardVisual
+              data={{ ...cardFromMeta(item.meta), number: shown.has('cardNumber') ? (secret?.fields.cardNumber ?? null) : null }}
+              revealed={shown.has('cardNumber')}
+              onToggle={numberField ? () => toggle(numberField) : undefined}
+              onCopy={numberField ? () => copySecret(numberField) : undefined}
+            />
+            <div className="card-panel">
+              <ExpiryStatus value={item.meta.fields.expiry} />
+              <div className="card-quick">
+                {numberField && (
+                  <QuickCopy icon="card" label={t('card.copyNumber')} hint={item.meta.card ? `•••• ${item.meta.card.last4}` : undefined} onClick={() => copySecret(numberField)} />
+                )}
+                {cvvField && <QuickCopy icon="key" label={t('card.copyCvv')} onClick={() => copySecret(cvvField)} />}
+                {expiryField && (
+                  <QuickCopy icon="clock" label={t('card.copyExpiry')} hint={item.meta.fields.expiry} onClick={() => copyPublic(expiryField, item.meta.fields.expiry!)} />
+                )}
+                {holderField && (
+                  <QuickCopy icon="user" label={t('card.copyHolder')} hint={item.meta.fields.cardholder} onClick={() => copyPublic(holderField, item.meta.fields.cardholder!)} />
+                )}
+              </div>
+            </div>
+          </div>
         )}
 
-        {(publicFields.length > 0 || secretFields.length > 0) && (
+        {ordered.length > 0 && (
           <div className="group">
-            {publicFields.map((f) => {
-              const v = item.meta.fields[f.key]!;
-              const link = f.kind === 'url' ? safeHttpUrl(v) : null;
-              return (
-                <Row key={f.key} icon={FIELD_ICON[f.key] ?? 'note'} label={fieldLabel(f)} onClick={() => copyPublic(f, v)}>
-                  {link ? (
-                    <a
-                      className="value link-value"
-                      href={link}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onEvent('open', f.key);
-                      }}
-                    >
-                      {v}
-                    </a>
-                  ) : (
-                    <span className="value">{v}</span>
-                  )}
-                  {f.kind === 'expiry' && <ExpiryBadge value={v} />}
-                  <RowAction icon="copy" label={t('common.copy')} onClick={() => copyPublic(f, v)} />
-                </Row>
-              );
-            })}
-            {secretFields.map((f) => {
-              const loaded = secret !== null;
-              const v = secret?.fields[f.key];
-              if (loaded && !v) return null;
-              const isShown = shown.has(f.key);
-              if (f.kind === 'totp') {
-                return (
-                  <Row key={f.key} icon="clock" label={fieldLabel(f)}>
-                    {isShown && v ? (
-                      <TotpCode
-                        value={v}
-                        onCopy={(code) => {
-                          onCopy(code, t('set.tfaCode'));
-                          onEvent('copy', 'totp');
-                        }}
-                      />
-                    ) : (
-                      <span className="value muted">{t('item.clickToShowCode')}</span>
-                    )}
-                    <RowAction icon={isShown ? 'eyeOff' : 'eye'} label={t('item.showCode')} onClick={() => toggle(f)} />
-                  </Row>
-                );
-              }
-              return (
-                <Row
-                  key={f.key}
-                  icon={FIELD_ICON[f.key] ?? 'key'}
-                  label={fieldLabel(f)}
-                  onClick={() => copySecret(f)}
-                >
-                  <span className={`value mono${f.kind === 'textarea' && isShown ? ' pre' : ''}${isShown && v ? '' : ' masked'}`}>
-                    {isShown && v ? (f.kind === 'cardNumber' ? formatCardNumber(v) : v) : f.kind === 'code' ? '•'.repeat(4) : f.kind === 'cardNumber' && item.meta.card ? `•••• ${item.meta.card.last4}` : '•'.repeat(12)}
-                  </span>
-                  {f.kind === 'password' && <StrengthBadge level={v ? passwordStrength(v) : item.meta.strength?.[f.key]} />}
-                  <RowAction icon={isShown ? 'eyeOff' : 'eye'} label={isShown ? t('common.hide') : t('common.show')} onClick={() => toggle(f)} />
-                  <RowAction icon="copy" label={t('common.copy')} onClick={() => copySecret(f)} />
-                </Row>
-              );
-            })}
+            {ordered.map((f) => (f.secret ? renderSecret(f) : renderPublic(f)))}
           </div>
         )}
 

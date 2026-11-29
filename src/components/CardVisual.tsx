@@ -90,7 +90,7 @@ export function cardFromMeta(meta: ItemMeta): CardData {
   };
 }
 
-export function CardVisual({ data, onToggle, revealed = false }: { data: CardData; onToggle?: () => void; revealed?: boolean }) {
+export function CardVisual({ data, onToggle, onCopy, revealed = false }: { data: CardData; onToggle?: () => void; onCopy?: () => void; revealed?: boolean }) {
   const brand = data.number ? detectBrand(data.number) : (data.brand ?? 'other');
   const number = data.number
     ? formatCardNumber(data.number)
@@ -120,6 +120,11 @@ export function CardVisual({ data, onToggle, revealed = false }: { data: CardDat
             aria-label={revealed ? t('common.hide') : t('common.show')}
           >
             <Icon name={revealed ? 'eyeOff' : 'eye'} size={16} />
+          </button>
+        )}
+        {onCopy && (
+          <button type="button" className="card-eye" onClick={onCopy} title={t('card.copyNumber')} aria-label={t('card.copyNumber')}>
+            <Icon name="copy" size={15} />
           </button>
         )}
       </div>
