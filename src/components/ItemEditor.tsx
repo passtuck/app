@@ -1,0 +1,253 @@
+import { ITEM_TYPES, itemUrl, parseTotp, splitFields, TEMPLATES, type ItemMeta, type ItemSecret, type ItemType } from '../core/index.js';
+import { useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
+import { Generator } from './Generator';
+import { passwordStrength, StrengthMeter } from './StrengthMeter';
+import { Icon, type IconName } from './Icon';
+import { SiteIcon } from './SiteIcon';
+import { fieldLabel, fieldPlaceholder, namePlaceholder, t, typeLabel } from '../i18n';
+import { FIELD_ICON } from './ItemDetails';
+import { AutoTextarea } from './AutoTextarea';
+
+export interface EditorValue {
+  id: string;
+  meta: ItemMeta;
+  secret: ItemSecret;
+}
+
+interface Props {
+  initial: EditorValue;
+  isNew: boolean;
+  saving: boolean;
+  onSave: (value: EditorValue, rotated: boolean) => void;
+  onCancel: () => void;
+  knownTags?: string[];
+}
+
+export const cleanTag = (s: string) => s.replace(/^#+/, '').replace(/[s,]+/g, ' ').trim().slice(0, 30);
+
+export function ItemEditor({ initial, isNew, saving, onSave, onCancel, knownTags = [] }: Props) {
+  const [type, setType] = useState<ItemType>(initial.meta.type);
+  const [name, setName] = useState(initial.meta.name);
+  const [values, setValues] = useState<Record<string, string>>({ ...initial.meta.fields, ...initial.secret.fields });
+  const [notes, setNotes] = useState(initial.secret.notes);
+  const [tags, setTags] = useState<string[]>(initial.meta.tags ?? []);
+  const [visible, setVisible] = useState<Set<string>>(new Set(isNew ? ['password'] : []));
+  const [generatorFor, setGeneratorFor] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const template = TEMPLATES[type];
+  const set = (key: string, v: string) => setValues((prev) => ({ ...prev, [key]: v }));
+  const toggle = (key: string) =>
+    setVisible((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    if (values.totp && !parseTotp(values.totp)) {
+      setError(t('item.badTotp'));
+      return;
+    }
+    const { meta, secret } = splitFields(type, values);
+    const strength: NonNullable<ItemMeta['strength']> = {};
+    for (const f of template.fields) {
+      const level = f.kind === 'password' ? passwordStrength(secret[f.key] ?? '') : null;
+      if (level) strength[f.key] = level;
+    }
+    const metaObj: ItemMeta = {
+      type,
+      name: name.trim() || meta.url || meta.domain || meta.host || typeLabel(type),
+      fields: meta,
+      secretKeys: Object.keys(secret),
+      hasNotes: notes.trim() !== '',
+      ...(Object.keys(strength).length ? { strength } : {}),
+      ...(tags.length ? { tags } : {}),
+    };
+    const rotated = !isNew && Object.keys({ ...secret, ...initial.secret.fields }).some((k) => (secret[k] ?? '') !== (initial.secret.fields[k] ?? ''));
+    onSave({ id: initial.id, meta: metaObj, secret: { fields: secret, notes } }, rotated);
+  }
+
+  return (
+    <form className="detail" onSubmit={submit}>
+      <header className="detail-head">
+        <button type="button" className="icon-btn back-btn" onClick={onCancel} aria-label={t('common.back')}>
+          <Icon name="back" />
+        </button>
+        <SiteIcon name={name || '?'} url={itemUrl({ type, name, fields: values })} size="lg" debounceMs={700} />
+        <div className="detail-title">
+          <h2>{isNew ? t('item.newTitle') : t('item.editTitle')}</h2>
+          <span>{typeLabel(type)}</span>
+        </div>
+        <div className="detail-actions">
+          <button type="button" className="pill" onClick={onCancel} disabled={saving}>
+            {t('common.cancel')}
+          </button>
+          <button type="submit" className="primary pill" disabled={saving}>
+            {saving ? t('common.saving') : t('common.save')}
+          </button>
+        </div>
+      </header>
+
+      <div className="detail-body">
+        {isNew && (
+          <div className="type-picker">
+            {ITEM_TYPES.map((ty) => (
+              <button
+                key={ty}
+                type="button"
+                className={`chip${ty === type ? ' on' : ''}`}
+                onClick={() => setType(ty)}
+              >
+                <Icon name={TEMPLATES[ty].icon as IconName} size={14} />
+                {typeLabel(ty)}
+              </button>
+            ))}
+          </div>
+        )}
+
+        <div className="group">
+          <Field icon="note" label={t('item.name')}>
+            <input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder={namePlaceholder(type)} />
+          </Field>
+        </div>
+
+        {template.fields.length > 0 && (
+          <div className="group">
+            {template.fields.map((f) => {
+              const v = values[f.key] ?? '';
+              if (f.kind === 'textarea') {
+                return (
+                  <Field key={f.key} icon="terminal" label={fieldLabel(f)}>
+                    <AutoTextarea minRows={2} className="mono" value={v} onChange={(e) => set(f.key, e.target.value)} placeholder={fieldPlaceholder(f)} spellCheck={false} />
+                  </Field>
+                );
+              }
+              const hidden = f.kind === 'password' && !visible.has(f.key);
+              return (
+                <div key={f.key}>
+                  <Field icon={FIELD_ICON[f.key] ?? (f.secret ? 'key' : 'user')} label={fieldLabel(f)}>
+                    <input
+                      type={hidden ? 'password' : f.kind === 'number' ? 'number' : 'text'}
+                      autoComplete={f.kind === 'password' ? 'new-password' : 'off'}
+                      className={f.secret ? 'mono' : undefined}
+                      value={v}
+                      placeholder={fieldPlaceholder(f)}
+                      onChange={(e) => set(f.key, e.target.value)}
+                    />
+                    {f.kind === 'password' && (
+                      <>
+                        <button type="button" className="icon-btn row-action" onClick={() => toggle(f.key)} title={hidden ? t('common.show') : t('common.hide')}>
+                          <Icon name={hidden ? 'eye' : 'eyeOff'} size={16} />
+                        </button>
+                        <button
+                          type="button"
+                          className={`icon-btn row-action${generatorFor === f.key ? ' active' : ''}`}
+                          onClick={() => setGeneratorFor(generatorFor === f.key ? null : f.key)}
+                          title={t('gen.generate')}
+                        >
+                          <Icon name="wand" size={16} />
+                        </button>
+                      </>
+                    )}
+                  </Field>
+                  {f.kind === 'password' && v && (
+                    <div className="strength-row">
+                      <StrengthMeter value={v} />
+                    </div>
+                  )}
+                  {generatorFor === f.key && (
+                    <Generator
+                      onUse={(p) => {
+                        set(f.key, p);
+                        setVisible((prev) => new Set(prev).add(f.key));
+                        setGeneratorFor(null);
+                      }}
+                    />
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        <div className="group">
+          <Field icon="note" label={t('item.notes')}>
+            <AutoTextarea minRows={type === 'note' ? 5 : 1} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={t('ph.notes')} />
+          </Field>
+        </div>
+
+        <div className="group">
+          <Field icon="tag" label={t('tags.title')}>
+            <TagInput value={tags} onChange={setTags} known={knownTags} />
+          </Field>
+        </div>
+
+        {error && <p className="error">{error}</p>}
+      </div>
+    </form>
+  );
+}
+
+function TagInput({ value, onChange, known }: { value: string[]; onChange: (v: string[]) => void; known: string[] }) {
+  const [draft, setDraft] = useState('');
+  const add = (raw: string) => {
+    const tag = cleanTag(raw);
+    if (tag && !value.some((v) => v.toLowerCase() === tag.toLowerCase()) && value.length < 20) onChange([...value, tag]);
+    setDraft('');
+  };
+  const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter' || e.key === ',') {
+      e.preventDefault();
+      if (draft.trim()) add(draft);
+    } else if (e.key === 'Backspace' && !draft && value.length) {
+      onChange(value.slice(0, -1));
+    }
+  };
+  const suggestions = known.filter((k) => !value.includes(k));
+  return (
+    <span className="tag-input">
+      {value.map((tag) => (
+        <span key={tag} className="tag-chip">
+          #{tag}
+          <button type="button" onClick={() => onChange(value.filter((v) => v !== tag))} aria-label={t('tags.remove', { tag })}>
+            <Icon name="close" size={11} />
+          </button>
+        </span>
+      ))}
+      <input
+        list="known-tags"
+        value={draft}
+        onChange={(e) => {
+          const v = e.target.value;
+          if (suggestions.includes(v)) add(v);
+          else setDraft(v);
+        }}
+        onKeyDown={onKey}
+        onBlur={() => draft.trim() && add(draft)}
+        placeholder={value.length ? '' : t('tags.placeholder')}
+      />
+      <datalist id="known-tags">
+        {suggestions.map((k) => (
+          <option key={k} value={k} />
+        ))}
+      </datalist>
+    </span>
+  );
+}
+
+function Field({ icon, label, children }: { icon: IconName; label: string; children: ReactNode }) {
+  return (
+    <label className="row field">
+      <span className="row-icon">
+        <Icon name={icon} />
+      </span>
+      <div className="row-main">
+        <span className="row-label">{label}</span>
+        <div className="row-value">{children}</div>
+      </div>
+    </label>
+  );
+}

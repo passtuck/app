@@ -1,0 +1,672 @@
+import { createRecoveryKit, exportUserKeyRaw } from '../core/index.js';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { api, apiBase, ApiError, UserError, errorMessage } from '../api';
+import { APP_NAME, MIN_MASTER_PASSWORD } from '../config';
+import { t } from '../i18n';
+import { forgetAccount, getUnlock, rememberedAccounts, rememberedEmail, rememberEmail, type UnlockRecord } from '../persist';
+import { unlockWithDevice } from '../unlock';
+import { completeLogin, normalizeEmail, prepareLogin, signUp, type PreparedLogin, type Session } from '../session';
+import { Wordmark } from './Brand';
+import { Avatar, Icon } from './Icon';
+import { StrengthMeter } from './StrengthMeter';
+import { TwoFactorSetup } from './TwoFactorSetup';
+import { AuthScenery } from './AuthScenery';
+import { LanguagePicker } from './LanguagePicker';
+import { ServerSetting } from './ServerSetting';
+import { RecoverAccount } from './RecoverAccount';
+import { SecretSheet } from './SecretSheet';
+
+type Mode = 'login' | 'register';
+
+interface InviteInfo {
+  orgName: string;
+  role: string;
+  email: string | null;
+}
+
+function PasswordField({
+  label,
+  value,
+  onChange,
+  autoComplete,
+  autoFocus,
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  autoComplete: string;
+  autoFocus?: boolean;
+}) {
+  const [shown, setShown] = useState(false);
+  return (
+    <label>
+      {label}
+      <span className="field-with-btn">
+        <input
+          type={shown ? 'text' : 'password'}
+          autoComplete={autoComplete}
+          autoFocus={autoFocus}
+          required
+          spellCheck={false}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+        />
+        <button
+          type="button"
+          className="icon-btn"
+          onClick={() => setShown(!shown)}
+          aria-label={shown ? t('auth.hidePassword') : t('auth.showPassword')}
+          title={shown ? t('auth.hidePassword') : t('auth.showPassword')}
+        >
+          <Icon name={shown ? 'eyeOff' : 'eye'} size={16} />
+        </button>
+      </span>
+    </label>
+  );
+}
+
+export type AuthIntent = { kind: 'unlock'; email?: string; locked?: boolean } | { kind: 'add' } | { kind: 'create' } | { kind: 'pick' };
+
+export function AuthView({
+  onUnlocked,
+  invite,
+  notice,
+  intent = { kind: 'unlock' },
+  openAccounts = [],
+  onResume,
+}: {
+  onUnlocked: (s: Session) => void;
+  invite: { id: string; token: string } | null;
+  notice?: string | null;
+  intent?: AuthIntent;
+  openAccounts?: string[];
+  onResume?: (email: string) => void;
+}) {
+  const [mode, setMode] = useState<Mode>(intent.kind === 'create' ? 'register' : 'login');
+  const [accounts, setAccounts] = useState<string[]>(() => rememberedAccounts());
+  const [manual, setManual] = useState(intent.kind === 'add' || intent.kind === 'create');
+  const [account, setAccount] = useState<string | null>(() =>
+    intent.kind === 'unlock' ? (intent.email ?? rememberedEmail()) : null,
+  );
+  const [email, setEmail] = useState('');
+  const [orgName, setOrgName] = useState('');
+  const [inviteInfo, setInviteInfo] = useState<InviteInfo | null>(null);
+  const [inviteError, setInviteError] = useState<string | null>(null);
+  const [password, setPassword] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [totp, setTotp] = useState('');
+  const [needTotp, setNeedTotp] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [offer2fa, setOffer2fa] = useState<Session | null>(null);
+  const [recoveryStep, setRecoveryStep] = useState<{ session: Session; code: string } | null>(null);
+  const [recovering, setRecovering] = useState(false);
+  const [localNotice, setLocalNotice] = useState<string | null>(null);
+  const [useBackup, setUseBackup] = useState(false);
+  const [serverDown, setServerDown] = useState(false);
+
+  useEffect(() => {
+    if (!window.desktop) return;
+    fetch(apiBase() + '/api/health')
+      .then((r) => setServerDown(!r.ok))
+      .catch(() => setServerDown(true));
+  }, []);
+  const prepared = useRef<PreparedLogin | null>(null);
+
+  useEffect(() => {
+    if (!invite) return;
+    api
+      .inviteInfo(invite.id, invite.token)
+      .then((i) => {
+        setInviteInfo(i);
+        if (i.email && normalizeEmail(i.email) !== account) {
+          setAccount(null);
+          setEmail(i.email);
+        }
+      })
+      .catch((e) => setInviteError(errorMessage(e)));
+  }, [invite]);
+
+  const unlocking = mode === 'login' && account !== null;
+
+  const resetPrepared = () => {
+    prepared.current = null;
+    setNeedTotp(false);
+    setTotp('');
+    setUseBackup(false);
+  };
+
+  function switchMode(m: Mode) {
+    setMode(m);
+    setError(null);
+    setPassword('');
+    setConfirm('');
+    resetPrepared();
+  }
+
+  function useAnotherAccount() {
+    setAccount(null);
+    setManual(false);
+    setEmail('');
+    setPassword('');
+    setError(null);
+    resetPrepared();
+  }
+
+  function loginOther() {
+    setMode('login');
+    setAccount(null);
+    setManual(true);
+    setEmail('');
+    setPassword('');
+    setError(null);
+    resetPrepared();
+  }
+
+  function pickAccount(e: string) {
+    if (openAccounts.includes(e) && onResume) return onResume(e);
+    setAccount(e);
+    setManual(false);
+    setPassword('');
+    setError(null);
+    resetPrepared();
+  }
+
+  function forget(e: string) {
+    forgetAccount(e);
+    setAccounts(rememberedAccounts());
+  }
+
+  const picking = mode === 'login' && account === null && !manual && accounts.length > 0 && !inviteInfo?.email;
+
+  const [device, setDevice] = useState<UnlockRecord | null>(null);
+  const [useMaster, setUseMaster] = useState(false);
+  const [quick, setQuick] = useState('');
+  const [autoOpening, setAutoOpening] = useState(false);
+
+  useEffect(() => {
+    setDevice(null);
+    setUseMaster(false);
+    setQuick('');
+    if (!account || mode !== 'login') return;
+    let alive = true;
+    getUnlock(account).then(async (rec) => {
+      if (!alive) return;
+      setDevice(rec);
+      if (rec?.method === 'none' && !(intent.kind === 'unlock' && intent.locked)) {
+        setAutoOpening(true);
+        try {
+          const s = await unlockWithDevice(rec, {});
+          if (alive) onUnlocked(s);
+        } catch (err) {
+          if (alive) {
+            setDevice(null);
+            if (!(err instanceof ApiError && err.code === 'unlock_revoked')) setError(errorMessage(err));
+          }
+        } finally {
+          if (alive) setAutoOpening(false);
+        }
+      }
+    });
+    return () => {
+      alive = false;
+    };
+  }, [account, mode]);
+
+  async function quickUnlock(e: FormEvent) {
+    e.preventDefault();
+    if (!device) return;
+    setError(null);
+    setBusy(t('auth.busyOpening'));
+    try {
+      const s = await unlockWithDevice(device, device.method === 'pin' ? { pin: quick } : device.method === 'totp' ? { code: quick } : {});
+      rememberEmail(s.email);
+      onUnlocked(s);
+    } catch (err) {
+      setQuick('');
+      if (err instanceof ApiError && err.code === 'unlock_revoked') {
+        setDevice(null);
+        setError(t('auth.unlockRevoked'));
+      } else setError(errorMessage(err));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setError(null);
+    const loginEmail = unlocking ? account! : email;
+    const registering = mode === 'register';
+    try {
+      if (registering) {
+        if (password.length < MIN_MASTER_PASSWORD) {
+          throw new UserError(t('auth.tooShort', { min: MIN_MASTER_PASSWORD }));
+        }
+        if (password !== confirm) throw new UserError(t('auth.mismatch'));
+        setBusy(t('auth.busyCreating'));
+        await signUp(email, password, orgName);
+        setMode('login');
+        setConfirm('');
+      }
+      if (!prepared.current) {
+        setBusy(t('auth.busyChecking'));
+        prepared.current = await prepareLogin(loginEmail, password);
+      }
+      setBusy(t('auth.busyOpening'));
+      const prep = prepared.current;
+      const session = await completeLogin(prep, needTotp ? totp.trim() : undefined);
+      rememberEmail(session.email);
+      setPassword('');
+      prepared.current = null;
+      if (registering) {
+        try {
+          setBusy(t('rk.busy'));
+          const raw = await exportUserKeyRaw(prep.encKey, session.protectedKey);
+          const kit = await createRecoveryKit(raw);
+          raw.fill(0);
+          await api.setRecovery(session.token, { authHash: prep.authHash, recoveryAuth: kit.recoveryAuth, recoveryKey: kit.recoveryKey });
+          setRecoveryStep({ session, code: kit.code });
+        } catch {
+          setOffer2fa(session);
+        }
+      } else onUnlocked(session);
+    } catch (err) {
+      if (err instanceof ApiError && err.code === 'totp_required') {
+        setNeedTotp(true);
+      } else {
+        setError(errorMessage(err));
+        if (err instanceof ApiError && err.code === 'network_error') setServerDown(true);
+        if (err instanceof ApiError && err.code === 'invalid_totp') setTotp('');
+        else resetPrepared();
+      }
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  const callouts = (
+    <>
+      {(localNotice ?? notice) && <p className="callout ok">{localNotice ?? notice}</p>}
+      {inviteInfo && (
+        <p className="callout">
+          {t('auth.invitedPre')} <b>{inviteInfo.orgName}</b>. {t('auth.invitedPost')}
+        </p>
+      )}
+      {inviteError && <p className="callout warn">{inviteError}</p>}
+    </>
+  );
+
+  if (recovering) {
+    return (
+      <RecoverAccount
+        initialEmail={account ?? email}
+        onCancel={() => {
+          setRecovering(false);
+          setError(null);
+        }}
+        onDone={(em) => {
+          setRecovering(false);
+          setError(null);
+          setMode('login');
+          setManual(false);
+          setAccount(em);
+          setPassword('');
+          resetPrepared();
+          setLocalNotice(t('rec.success'));
+        }}
+      />
+    );
+  }
+
+  if (recoveryStep) {
+    return (
+      <main className="auth">
+        <AuthScenery />
+        <div className="card auth-card">
+          <LanguagePicker />
+          <div className="auth-brand">
+            <span className="auth-step-icon">
+              <Icon name="key" size={22} />
+            </span>
+            <h1>{t('rk.offerTitle')}</h1>
+            <p>{t('rk.offerText')}</p>
+          </div>
+          <SecretSheet
+            kind="key"
+            values={[recoveryStep.code]}
+            email={recoveryStep.session.email}
+            doneLabel={t('rk.continue')}
+            onDone={() => {
+              setOffer2fa(recoveryStep.session);
+              setRecoveryStep(null);
+            }}
+          />
+        </div>
+      </main>
+    );
+  }
+
+  if (offer2fa) {
+    return (
+      <main className="auth">
+        <AuthScenery />
+        <div className="card auth-card tfa-offer">
+          <LanguagePicker />
+          <div className="auth-brand">
+            <span className="auth-step-icon">
+              <Icon name="shield" size={22} />
+            </span>
+            <h1>{t('auth.tfaOfferTitle')}</h1>
+            <p>{t('auth.tfaOfferText')}</p>
+          </div>
+          <TwoFactorSetup token={offer2fa.token} email={offer2fa.email} autoStart onEnabled={() => onUnlocked(offer2fa)} />
+          <button type="button" className="link auth-switch" onClick={() => onUnlocked(offer2fa)}>
+            {t('auth.maybeLater')}
+          </button>
+        </div>
+      </main>
+    );
+  }
+
+  if (needTotp) {
+    return (
+      <main className="auth">
+        <AuthScenery />
+        <form className="card auth-card" onSubmit={submit}>
+          <LanguagePicker />
+          <div className="auth-brand">
+            <span className="auth-step-icon">
+              <Icon name="shield" size={22} />
+            </span>
+            <h1>{t('auth.tfaTitle')}</h1>
+            <p>{useBackup ? t('bc.loginText') : t('auth.tfaText')}</p>
+          </div>
+          {useBackup ? (
+            <input
+              key="backup"
+              className="otp-input backup-input"
+              autoFocus
+              autoComplete="off"
+              spellCheck={false}
+              maxLength={11}
+              required
+              placeholder="xxxxx-xxxxx"
+              aria-label={t('bc.code')}
+              value={totp}
+              onChange={(e) => setTotp(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''))}
+            />
+          ) : (
+            <input
+              key="totp"
+              className="otp-input"
+              autoFocus
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              pattern="\d{6}"
+              maxLength={6}
+              required
+              placeholder="000000"
+              aria-label={t('set.tfaCode')}
+              value={totp}
+              onChange={(e) => setTotp(e.target.value.replace(/\D/g, ''))}
+            />
+          )}
+          {error && <p className="error">{error}</p>}
+          <button className="primary" type="submit" disabled={busy !== null || (useBackup ? totp.replace(/-/g, '').length !== 10 : totp.length !== 6)}>
+            {busy ?? t('common.confirm')}
+          </button>
+          <button
+            type="button"
+            className="link auth-switch"
+            onClick={() => {
+              setUseBackup(!useBackup);
+              setTotp('');
+              setError(null);
+            }}
+          >
+            {useBackup ? t('bc.useApp') : t('bc.useCode')}
+          </button>
+          <button
+            type="button"
+            className="link auth-switch"
+            onClick={() => {
+              resetPrepared();
+              setError(null);
+            }}
+          >
+            {t('common.back')}
+          </button>
+        </form>
+      </main>
+    );
+  }
+
+  if (unlocking && (autoOpening || (device && !useMaster))) {
+    const pin = device?.method === 'pin';
+    const oneClick = device?.method === 'none';
+    return (
+      <main className="auth">
+        <AuthScenery />
+        <form className="card auth-card" onSubmit={quickUnlock}>
+          <LanguagePicker />
+          <div className="auth-brand">
+            <Wordmark height={58} title={APP_NAME} />
+            <h1>{t('auth.welcomeBack')}</h1>
+            <p>{autoOpening ? t('auth.busyOpening') : oneClick ? t('auth.lockedText') : pin ? t('auth.pinText') : t('auth.codeText')}</p>
+          </div>
+          <div className="account-chip">
+            <Avatar name={account!} />
+            <span className="account-chip-email" title={account!}>
+              {account}
+            </span>
+            <button type="button" className="link" onClick={useAnotherAccount}>
+              {t('auth.switchAccount')}
+            </button>
+          </div>
+          {!autoOpening && (
+            <>
+              {!oneClick && (
+              <input
+                className="otp-input"
+                autoFocus
+                type={pin ? 'password' : 'text'}
+                inputMode="numeric"
+                autoComplete={pin ? 'off' : 'one-time-code'}
+                maxLength={pin ? 8 : 6}
+                placeholder={pin ? '••••' : '000000'}
+                aria-label={pin ? t('auth.pin') : t('set.tfaCode')}
+                value={quick}
+                onChange={(e) => setQuick(e.target.value.replace(/\D/g, ''))}
+              />
+              )}
+              {error && <p className="error">{error}</p>}
+              <button className="primary" type="submit" disabled={busy !== null || (!oneClick && (pin ? quick.length < 4 : quick.length !== 6))}>
+                {busy ?? t('auth.unlock')}
+              </button>
+              <p className="auth-switch">
+                <button type="button" className="link" onClick={() => setUseMaster(true)}>
+                  {t('auth.useMaster')}
+                </button>
+                {' · '}
+                <button type="button" className="link" onClick={loginOther}>
+                  {t('auth.otherAccountShort')}
+                </button>
+              </p>
+            </>
+          )}
+        </form>
+      </main>
+    );
+  }
+
+  if (picking) {
+    return (
+      <main className="auth">
+        <AuthScenery />
+        <div className="card auth-card">
+          <LanguagePicker />
+          <div className="auth-brand">
+            <Wordmark height={58} title={APP_NAME} />
+            <h1>{t('auth.pickTitle')}</h1>
+            <p>{t('auth.pickText')}</p>
+          </div>
+          {callouts}
+          <div className="account-list">
+            {accounts.map((a) => (
+              <div className="account-pick" key={a}>
+                <button type="button" className="account-pick-main" onClick={() => pickAccount(a)}>
+                  <Avatar name={a} />
+                  <span className="account-chip-email" title={a}>
+                    {a}
+                  </span>
+                  <Icon name="chevron" size={14} />
+                </button>
+                <button type="button" className="icon-btn account-forget" onClick={() => forget(a)} title={t('auth.forget')} aria-label={t('auth.forget')}>
+                  <Icon name="close" size={14} />
+                </button>
+              </div>
+            ))}
+          </div>
+          <button type="button" className="pill account-other" onClick={loginOther}>
+            <Icon name="plus" size={15} /> {t('auth.otherAccount')}
+          </button>
+          <p className="auth-switch">
+            <button type="button" className="link" onClick={() => { setManual(true); switchMode('register'); }}>
+              {t('auth.createNew')}
+            </button>
+          </p>
+          {window.desktop && serverDown && <ServerSetting />}
+        </div>
+      </main>
+    );
+  }
+
+  return (
+    <main className="auth">
+      <AuthScenery />
+      <form className="card auth-card" onSubmit={submit}>
+        <LanguagePicker />
+        <div className="auth-brand">
+          <Wordmark height={58} title={APP_NAME} />
+          <h1>{mode === 'register' ? t('auth.registerTitle') : unlocking ? t('auth.welcomeBack') : t('auth.loginTitle')}</h1>
+          <p>
+            {mode === 'register'
+              ? t('auth.registerText', { app: APP_NAME })
+              : unlocking
+                ? t('auth.unlockText')
+                : t('auth.loginText', { app: APP_NAME })}
+          </p>
+        </div>
+
+        {callouts}
+
+        {unlocking ? (
+          <div className="account-chip">
+            <Avatar name={account!} />
+            <span className="account-chip-email" title={account!}>
+              {account}
+            </span>
+            <button type="button" className="link" onClick={useAnotherAccount}>
+              {t('auth.switchAccount')}
+            </button>
+            <input type="email" autoComplete="username" value={account!} readOnly hidden />
+          </div>
+        ) : (
+          <label>
+            {t('auth.email')}
+            <input
+              type="email"
+              autoComplete="username"
+              autoFocus={mode === 'login'}
+              required
+              value={email}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                resetPrepared();
+              }}
+            />
+          </label>
+        )}
+
+        {mode === 'register' && (
+          <label>
+            {t('auth.orgName')}
+            <input value={orgName} maxLength={100} placeholder={t('auth.orgNamePh')} onChange={(e) => setOrgName(e.target.value)} />
+          </label>
+        )}
+
+        <PasswordField
+          label={t('auth.masterPassword')}
+          autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+          autoFocus={unlocking}
+          value={password}
+          onChange={(v) => {
+            setPassword(v);
+            resetPrepared();
+          }}
+        />
+
+        {mode === 'login' && (
+          <button
+            type="button"
+            className="link forgot-link"
+            onClick={() => {
+              setError(null);
+              setRecovering(true);
+            }}
+          >
+            {t('rec.forgot')}
+          </button>
+        )}
+
+        {mode === 'register' && <StrengthMeter value={password} />}
+
+        {mode === 'register' && (
+          <PasswordField label={t('auth.repeatPassword')} autoComplete="new-password" value={confirm} onChange={setConfirm} />
+        )}
+
+        {error && <p className="error">{error}</p>}
+
+        <button className="primary" type="submit" disabled={busy !== null}>
+          {busy ?? (mode === 'login' ? t('auth.signIn') : t('auth.createAccount'))}
+        </button>
+
+        <p className="auth-switch">
+          {unlocking ? (
+            <>
+              {t('auth.haveOther')}{' '}
+              <button type="button" className="link" onClick={loginOther}>
+                {t('auth.signIn')}
+              </button>
+            </>
+          ) : mode === 'login' ? (
+            <>
+              {accounts.length > 0 && (
+                <>
+                  <button type="button" className="link" onClick={useAnotherAccount}>
+                    {t('auth.backToAccounts')}
+                  </button>
+                  {' · '}
+                </>
+              )}
+              {t('auth.noAccount')}{' '}
+              <button type="button" className="link" onClick={() => switchMode('register')}>
+                {t('auth.create')}
+              </button>
+            </>
+          ) : (
+            <>
+              {t('auth.haveAccount')}{' '}
+              <button type="button" className="link" onClick={() => switchMode('login')}>
+                {t('auth.signIn')}
+              </button>
+            </>
+          )}
+        </p>
+
+        {window.desktop && serverDown && <ServerSetting />}
+      </form>
+    </main>
+  );
+}

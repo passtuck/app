@@ -1,0 +1,344 @@
+import { itemUrl, TEMPLATES, type FieldDef, type ItemSecret } from '../core/index.js';
+import { useState, type ReactNode } from 'react';
+import { errorMessage, type PendingInfo, type RevealPurpose } from '../api';
+import { safeHttpUrl } from '../hooks';
+import type { DecryptedItem } from '../workspace';
+import { Icon, type IconName } from './Icon';
+import { passwordStrength, StrengthBadge } from './StrengthMeter';
+import { SiteIcon } from './SiteIcon';
+import { TotpCode } from './TotpCode';
+import { fieldLabel, fmtDateTime, t, typeLabel, type Key } from '../i18n';
+
+interface Props {
+  item: DecryptedItem;
+  loadSecret: (purpose: RevealPurpose) => Promise<ItemSecret>;
+  onEvent: (action: 'copy' | 'open', field: string) => void;
+  onBack: () => void;
+  onCopy: (text: string, label: string) => void;
+  onEdit?: () => void;
+  onDelete?: () => void;
+  onMove?: () => void;
+  favorite?: boolean;
+  onFavorite?: () => void;
+  onTag?: (tag: string) => void;
+  where?: string;
+  onOpenFolder?: () => void;
+  notice?: ReactNode;
+  onRotationOk?: () => void;
+  pending?: PendingInfo | null;
+  onCancelPending?: () => void;
+}
+
+export const FIELD_ICON: Record<string, IconName> = {
+  url: 'globe',
+  username: 'user',
+  password: 'key',
+  totp: 'clock',
+  host: 'server',
+  port: 'server',
+  database: 'database',
+  domain: 'globe',
+  privateKey: 'terminal',
+};
+
+export function ItemDetails({ item, loadSecret, onEvent, onBack, onCopy, onEdit, onDelete, onMove, favorite, onFavorite, onTag, where, onOpenFolder, notice, onRotationOk, pending, onCancelPending }: Props) {
+  const [secret, setSecret] = useState<ItemSecret | null>(null);
+  const [notesShown, setNotesShown] = useState(false);
+  const [shown, setShown] = useState<Set<string>>(new Set());
+  const [error, setError] = useState<string | null>(null);
+  const template = TEMPLATES[item.meta.type];
+  const href = safeHttpUrl(itemUrl(item.meta));
+
+  async function fetchSecret(purpose: RevealPurpose): Promise<ItemSecret | null> {
+    try {
+      const s = await loadSecret(purpose);
+      setSecret(s);
+      return s;
+    } catch (e) {
+      setError(errorMessage(e));
+      return null;
+    }
+  }
+
+  async function copySecret(f: FieldDef) {
+    const s = await fetchSecret({ action: 'copy', field: f.key });
+    const v = s?.fields[f.key];
+    if (v) onCopy(v, fieldLabel(f));
+  }
+
+  async function toggle(f: FieldDef) {
+    if (shown.has(f.key)) {
+      setShown((prev) => {
+        const next = new Set(prev);
+        next.delete(f.key);
+        return next;
+      });
+      return;
+    }
+    if (!(await fetchSecret(f.kind === 'totp' ? { action: 'totp' } : { action: 'show', field: f.key }))) return;
+    setShown((prev) => new Set(prev).add(f.key));
+  }
+
+  function copyPublic(f: FieldDef, v: string) {
+    onCopy(v, fieldLabel(f));
+    onEvent('copy', f.key);
+  }
+
+  function openSite(url: string) {
+    onEvent('open', 'url');
+    window.open(url, '_blank', 'noopener,noreferrer');
+  }
+
+  async function showNotes() {
+    if (await fetchSecret({ action: 'notes' })) setNotesShown(true);
+  }
+
+  const publicFields = template.fields.filter((f) => !f.secret && item.meta.fields[f.key]);
+  const secretFields = template.fields.filter((f) => f.secret && (!item.meta.secretKeys || item.meta.secretKeys.includes(f.key)));
+
+  return (
+    <article className="detail">
+      <header className="detail-head">
+        <button className="icon-btn back-btn" onClick={onBack} aria-label={t('common.back')}>
+          <Icon name="back" />
+        </button>
+        <SiteIcon name={item.meta.name} url={itemUrl(item.meta)} size="lg" />
+        <div className="detail-title">
+          <h2>{item.meta.name}</h2>
+          <span>{where ? `${typeLabel(item.meta.type)} · ${where}` : typeLabel(item.meta.type)}</span>
+        </div>
+        <div className="detail-actions">
+          {onFavorite && (
+            <button
+              className={`icon-btn fav-btn${favorite ? ' on' : ''}`}
+              onClick={onFavorite}
+              title={favorite ? t('fav.remove') : t('fav.add')}
+              aria-label={favorite ? t('fav.remove') : t('fav.add')}
+              aria-pressed={!!favorite}
+            >
+              <Icon name="star" filled={!!favorite} />
+            </button>
+          )}
+          {onOpenFolder && (
+            <button className="icon-btn" onClick={onOpenFolder} title={t('coll.openFolder')} aria-label={t('coll.openFolder')}>
+              <Icon name="folderOpen" />
+            </button>
+          )}
+          {onMove && (
+            <button className="icon-btn" onClick={onMove} title={t('item.move')} aria-label={t('item.move')}>
+              <Icon name="folderMove" />
+            </button>
+          )}
+          {onDelete && (
+            <button className="icon-btn danger" onClick={onDelete} title={t('common.delete')} aria-label={t('common.delete')}>
+              <Icon name="trash" />
+            </button>
+          )}
+          {href && (
+            <button className="pill collapsible" onClick={() => openSite(href)} title={t('item.openSite')} aria-label={t('item.openSite')}>
+              <Icon name="external" size={15} /> <span className="btn-label">{t('item.openSite')}</span>
+            </button>
+          )}
+          {onEdit && (
+            <button className="primary pill collapsible" onClick={onEdit} title={t('common.edit')} aria-label={t('common.edit')}>
+              <Icon name="edit" size={15} /> <span className="btn-label">{t('common.edit')}</span>
+            </button>
+          )}
+        </div>
+      </header>
+
+      <div className="detail-body">
+        {pending && (
+          <div className="callout pending-callout">
+            <Icon name="clock" />
+            <span>
+              {t(`chg.pendingItem.${pending.kind}` as Key, { by: pending.mine ? t('chg.you') : (pending.by ?? '—') })}
+            </span>
+            {onCancelPending && (
+              <button type="button" className="pill small" onClick={onCancelPending}>
+                {t('chg.cancel')}
+              </button>
+            )}
+          </div>
+        )}
+        {notice}
+        {item.rotateAfter && (
+          <div className="callout warn rotate-callout">
+            <Icon name="alert" />
+            <span>{t('item.rotateWarning')}</span>
+            {onRotationOk && (
+              <button type="button" className="pill small" onClick={onRotationOk}>
+                <Icon name="check" size={14} /> {t('item.rotateOk')}
+              </button>
+            )}
+          </div>
+        )}
+
+        {(publicFields.length > 0 || secretFields.length > 0) && (
+          <div className="group">
+            {publicFields.map((f) => {
+              const v = item.meta.fields[f.key]!;
+              const link = f.kind === 'url' ? safeHttpUrl(v) : null;
+              return (
+                <Row key={f.key} icon={FIELD_ICON[f.key] ?? 'note'} label={fieldLabel(f)} onClick={() => copyPublic(f, v)}>
+                  {link ? (
+                    <a
+                      className="value link-value"
+                      href={link}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onEvent('open', f.key);
+                      }}
+                    >
+                      {v}
+                    </a>
+                  ) : (
+                    <span className="value">{v}</span>
+                  )}
+                  <RowAction icon="copy" label={t('common.copy')} onClick={() => copyPublic(f, v)} />
+                </Row>
+              );
+            })}
+            {secretFields.map((f) => {
+              const loaded = secret !== null;
+              const v = secret?.fields[f.key];
+              if (loaded && !v) return null;
+              const isShown = shown.has(f.key);
+              if (f.kind === 'totp') {
+                return (
+                  <Row key={f.key} icon="clock" label={fieldLabel(f)}>
+                    {isShown && v ? (
+                      <TotpCode
+                        value={v}
+                        onCopy={(code) => {
+                          onCopy(code, t('set.tfaCode'));
+                          onEvent('copy', 'totp');
+                        }}
+                      />
+                    ) : (
+                      <span className="value muted">{t('item.clickToShowCode')}</span>
+                    )}
+                    <RowAction icon={isShown ? 'eyeOff' : 'eye'} label={t('item.showCode')} onClick={() => toggle(f)} />
+                  </Row>
+                );
+              }
+              return (
+                <Row
+                  key={f.key}
+                  icon={FIELD_ICON[f.key] ?? 'key'}
+                  label={fieldLabel(f)}
+                  onClick={() => copySecret(f)}
+                >
+                  <span className={`value mono${f.kind === 'textarea' && isShown ? ' pre' : ''}${isShown && v ? '' : ' masked'}`}>
+                    {isShown && v ? v : '•'.repeat(12)}
+                  </span>
+                  {f.kind === 'password' && <StrengthBadge level={v ? passwordStrength(v) : item.meta.strength?.[f.key]} />}
+                  <RowAction icon={isShown ? 'eyeOff' : 'eye'} label={isShown ? t('common.hide') : t('common.show')} onClick={() => toggle(f)} />
+                  <RowAction icon="copy" label={t('common.copy')} onClick={() => copySecret(f)} />
+                </Row>
+              );
+            })}
+          </div>
+        )}
+
+        {item.meta.hasNotes !== false && (
+          <div className="group">
+            <Row icon="note" label={t('item.notes')}>
+              {notesShown && secret ? (
+                <p className="value notes">{secret.notes || <span className="muted">{t('item.noNotes')}</span>}</p>
+              ) : (
+                <button className="link" onClick={showNotes}>
+                  {t('item.showNotes')}
+                </button>
+            )}
+          </Row>
+        </div>
+        )}
+
+        {error && <p className="error">{error}</p>}
+
+        {item.meta.tags && item.meta.tags.length > 0 && (
+          <div className="group">
+            <Row icon="tag" label={t('tags.title')}>
+              <span className="tag-list">
+                {item.meta.tags.map((tag) =>
+                  onTag ? (
+                    <button key={tag} type="button" className="tag-chip" onClick={() => onTag(tag)}>
+                      #{tag}
+                    </button>
+                  ) : (
+                    <span key={tag} className="tag-chip">
+                      #{tag}
+                    </span>
+                  ),
+                )}
+              </span>
+            </Row>
+          </div>
+        )}
+
+        <div className="group meta-group">
+          <Row icon="edit" label={t('item.updated')}>
+            <span className="value">{fmtDateTime(item.updatedAt)}</span>
+          </Row>
+          <Row icon="clock" label={t('item.created')}>
+            <span className="value">{fmtDateTime(item.createdAt)}</span>
+          </Row>
+        </div>
+      </div>
+    </article>
+  );
+}
+
+export function Row({
+  icon,
+  label,
+  badge,
+  onClick,
+  children,
+}: {
+  icon: IconName;
+  label: string;
+  badge?: ReactNode;
+  onClick?: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <div className={`row${onClick ? ' clickable' : ''}`} onClick={onClick}>
+      <span className="row-icon">
+        <Icon name={icon} />
+      </span>
+      <div className="row-main">
+        <span className="row-label">
+          {label}
+          {badge}
+        </span>
+        <div className="row-value">{children}</div>
+      </div>
+    </div>
+  );
+}
+
+function RowAction({ icon, label, onClick }: { icon: IconName; label: string; onClick: () => void }) {
+  const [done, setDone] = useState(false);
+  const confirmable = icon === 'copy';
+  return (
+    <button
+      className={`icon-btn row-action${done ? ' done' : ''}`}
+      title={label}
+      aria-label={label}
+      onClick={(e) => {
+        e.stopPropagation();
+        onClick();
+        if (confirmable) {
+          setDone(true);
+          window.setTimeout(() => setDone(false), 1200);
+        }
+      }}
+    >
+      <Icon name={done ? 'check' : icon} size={16} />
+    </button>
+  );
+}

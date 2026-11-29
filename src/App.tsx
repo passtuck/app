@@ -1,0 +1,168 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { AuthView, type AuthIntent } from './components/AuthView';
+import { ConfirmHost } from './components/Confirm';
+import { Wordmark } from './components/Brand';
+import { RequestPage } from './components/RequestPage';
+import { Workspace } from './components/Workspace';
+import { APP_NAME, AUTO_LOCK_MS } from './config';
+import { useAutoLockMinutes } from './autolock';
+import { useActivity, useIdleTimer } from './hooks';
+import { clearSession, loadOtherSessions, loadSession, rememberEmail, saveSession } from './persist';
+import { currentUnlockMethod } from './unlock';
+import type { Session } from './session';
+import { getLocale, isLocale, setLocale, t, useLocale } from './i18n';
+import { api } from './api';
+
+type Link = { kind: 'request' | 'invite'; id: string; token: string };
+
+function parseLink(): Link | null {
+  const m = /^\/(request|invite)\/([0-9a-f-]{36})\/?$/i.exec(location.pathname);
+  const token = location.hash.slice(1);
+  if (!m || !/^[A-Za-z0-9_-]{20,128}$/.test(token)) return null;
+  return { kind: m[1] as Link['kind'], id: m[2]!, token };
+}
+
+const initialLink = parseLink();
+if (initialLink?.kind === 'invite') history.replaceState(null, '', '/');
+
+export function App() {
+  useLocale();
+  const [session, setSession] = useState<Session | null>(null);
+  const [others, setOthers] = useState<Session[]>([]);
+  const [restoring, setRestoring] = useState(initialLink?.kind !== 'request');
+  const [notice, setNotice] = useState<string | null>(null);
+  const [invite, setInvite] = useState(initialLink?.kind === 'invite' ? initialLink : null);
+  const [authIntent, setAuthIntent] = useState<{ intent: AuthIntent; n: number }>({ intent: { kind: 'unlock' }, n: 0 });
+  const [noLock, setNoLock] = useState(false);
+
+  useEffect(() => {
+    if (!restoring) return;
+    Promise.all([loadSession(), loadOtherSessions()]).then(([s, rest]) => {
+      if (s) {
+        setSession(s);
+        setOthers(rest.filter((o) => o.email !== s.email));
+        api
+          .me(s.token)
+          .then((me) => isLocale(me.locale) && setLocale(me.locale))
+          .catch(() => {});
+      }
+      setRestoring(false);
+    });
+  }, [restoring]);
+
+  useEffect(() => {
+    if (!session) return setNoLock(false);
+    let alive = true;
+    const load = () => currentUnlockMethod(session.email).then((m) => alive && setNoLock(m === 'none'));
+    load();
+    window.addEventListener('passtuck:unlock-changed', load);
+    return () => {
+      alive = false;
+      window.removeEventListener('passtuck:unlock-changed', load);
+    };
+  }, [session, authIntent.n]);
+
+  const ttl = noLock ? 30 * 24 * 3600_000 : AUTO_LOCK_MS;
+
+  useEffect(() => {
+    if (session) void saveSession(session, others, ttl);
+  }, [session, others, ttl]);
+
+  useEffect(() => {
+    if (session) rememberEmail(session.email);
+  }, [session]);
+
+  const unlock = useCallback((s: Session) => {
+    setNotice(null);
+    if (isLocale(s.locale)) setLocale(s.locale);
+    else api.setLocale(s.token, getLocale()).catch(() => {});
+    setOthers((prev) => prev.filter((o) => o.email !== s.email));
+    setSession(s);
+  }, []);
+  const open = useRef<Session[]>([]);
+  open.current = [...(session ? [session] : []), ...others];
+  const lock = useCallback(() => {
+    for (const s of open.current) api.logout(s.token).catch(() => {});
+    setAuthIntent((a) => ({ intent: { kind: 'unlock', locked: true }, n: a.n + 1 }));
+    setSession(null);
+    setOthers([]);
+    void clearSession();
+  }, []);
+  const switchAccount = useCallback(
+    (intent: AuthIntent) => {
+      const target = intent.kind === 'unlock' && intent.email ? others.find((o) => o.email === intent.email) : undefined;
+      const rest = [...others.filter((o) => o.email !== target?.email), ...(session ? [session] : [])];
+      if (target) {
+        setOthers(rest);
+        setSession(target);
+        return;
+      }
+      setOthers(rest);
+      setSession(null);
+      setAuthIntent((a) => ({ intent, n: a.n + 1 }));
+    },
+    [session, others],
+  );
+  const resume = useCallback(
+    (email: string) => {
+      const target = others.find((o) => o.email === email);
+      if (!target) return;
+      setOthers(others.filter((o) => o.email !== email));
+      setSession(target);
+    },
+    [others],
+  );
+  const passwordChanged = useCallback(() => {
+    lock();
+    setNotice(t('auth.passwordChanged'));
+  }, [lock]);
+
+  const autoLock = useAutoLockMinutes();
+  useIdleTimer((session !== null || others.length > 0) && autoLock > 0 && !noLock, autoLock * 60_000, lock);
+  const touch = useCallback(() => {
+    if (session) void saveSession(session, others, ttl);
+  }, [session, others, ttl]);
+  useActivity(session !== null, 30_000, touch);
+
+  if (initialLink?.kind === 'request') return <RequestPage id={initialLink.id} token={initialLink.token} />;
+  if (restoring) return null;
+
+  return (
+    <>
+      {window.desktop && <TitleBar />}
+      <div className="app-body">
+        {session ? (
+          <Workspace
+            key={session.userId}
+            session={session}
+            invite={invite}
+            onInviteHandled={() => setInvite(null)}
+            onLock={lock}
+            onPasswordChanged={passwordChanged}
+            onSwitchAccount={switchAccount}
+            openAccounts={others.map((o) => o.email)}
+          />
+        ) : (
+          <AuthView
+            key={authIntent.n}
+            intent={authIntent.intent}
+            onUnlocked={unlock}
+            invite={invite}
+            notice={notice}
+            openAccounts={others.map((o) => o.email)}
+            onResume={resume}
+          />
+        )}
+      </div>
+      <ConfirmHost />
+    </>
+  );
+}
+
+function TitleBar() {
+  return (
+    <header className="titlebar">
+      <Wordmark height={20} title={APP_NAME} />
+    </header>
+  );
+}

@@ -1,0 +1,318 @@
+import {
+  aad,
+  decryptBytes,
+  decryptJSON,
+  encryptBytes,
+  encryptJSON,
+  generateKeyPair,
+  importPrivateKey,
+  newSharedKey,
+  unseal,
+  unwrapSharedKey,
+  wrapSharedKey,
+  splitFields,
+  type ImportedItem,
+  type ItemMeta,
+  type ItemSecret,
+  type ItemType,
+  type SharedKey,
+} from './core/index.js';
+import { api, publicBase, UserError, type PendingInfo, type OrgInfo, type RequestRow, type ResPerm, type RevealPurpose, type RoleInfo, type TeamPerm } from './api';
+import { t, type Key } from './i18n';
+import { passwordStrength } from './components/StrengthMeter';
+import type { Session } from './session';
+
+export interface ClientNode {
+  id: string;
+  name: string;
+  perms: ResPerm[];
+  restricted: boolean;
+}
+
+export interface ProjectNode {
+  id: string;
+  clientId: string | null;
+  name: string;
+  key: SharedKey | null;
+  perms: ResPerm[];
+  restricted: boolean;
+  rotateCount: number;
+  submittedRequests: number;
+}
+
+export interface OrgState {
+  org: OrgInfo;
+  orgKey: SharedKey;
+  clients: ClientNode[];
+  projects: ProjectNode[];
+}
+
+export interface DecryptedItem {
+  id: string;
+  meta: ItemMeta;
+  rotateAfter: string | null;
+  createdAt: string;
+  updatedAt: string;
+  pending?: PendingInfo | null;
+}
+
+export interface Submission {
+  items: { type: ItemType; name: string; fields: Record<string, string>; notes?: string }[];
+  comment?: string;
+}
+
+export const can = (org: OrgInfo | null | undefined, perm: TeamPerm) => !!org && org.perms.includes(perm);
+export const canIn = (node: { perms: ResPerm[] } | null | undefined, perm: ResPerm) => !!node && node.perms.includes(perm);
+
+export function roleName(r: { preset: string | null; name: string } | null | undefined): string {
+  if (!r) return '';
+  if (r.preset && !r.name) return t(`role.${r.preset}` as Key);
+  return r.name;
+}
+
+export function orgRoleName(org: OrgInfo): string {
+  if (org.role === 'owner') return t('role.owner');
+  return roleName({ preset: org.rolePreset, name: org.roleName ?? '' });
+}
+
+export function memberRoleName(m: { role: string; roleId: string | null }, roles: RoleInfo[]): string {
+  if (m.role === 'owner') return t('role.owner');
+  return roleName(roles.find((r) => r.id === m.roleId)) || '—';
+}
+
+export async function loadOrg(s: Session, org: OrgInfo): Promise<OrgState> {
+  const orgKey = await unwrapSharedKey(s.privateKey, org.orgKey!, aad.orgKey(org.id, s.userId));
+  const tree = await api.tree(s.token, org.id);
+  const clients = await Promise.all(
+    tree.clients.map(async (c) => ({
+      id: c.id,
+      perms: c.perms,
+      restricted: c.restricted,
+      name: (await decryptJSON<{ name: string }>(orgKey.key, c.data, aad.client(c.id))).name,
+    })),
+  );
+  const projects = await Promise.all(
+    tree.projects.map(async (p) => ({
+      id: p.id,
+      clientId: p.clientId,
+      name: (await decryptJSON<{ name: string }>(orgKey.key, p.data, aad.project(p.id))).name,
+      key: p.myKey ? await unwrapSharedKey(s.privateKey, p.myKey, aad.projectKey(p.id, s.userId)) : null,
+      perms: p.perms,
+      restricted: p.restricted,
+      rotateCount: p.rotateCount,
+      submittedRequests: p.submittedRequests,
+    })),
+  );
+  return { org, orgKey, clients, projects };
+}
+
+export async function runKeyTasks(s: Session, state: OrgState): Promise<boolean> {
+  const { pendingMembers, projectKeys } = await api.keyTasks(s.token, state.org.id);
+  for (const m of pendingMembers) await activateMember(s, state, m.userId, m.publicKey);
+  const byProject = new Map<string, typeof projectKeys>();
+  for (const t of projectKeys) byProject.set(t.projectId, [...(byProject.get(t.projectId) ?? []), t]);
+  for (const [projectId, tasks] of byProject) {
+    const key = state.projects.find((p) => p.id === projectId)?.key;
+    if (!key) continue;
+    const grants = await Promise.all(
+      tasks.map(async (t) => ({
+        userId: t.userId,
+        wrappedKey: await wrapSharedKey(key, t.publicKey, aad.projectKey(projectId, t.userId)),
+      })),
+    );
+    await api.grant(s.token, projectId, grants);
+  }
+  return pendingMembers.length > 0 || projectKeys.length > 0;
+}
+
+export async function createOrg(s: Session, name: string): Promise<string> {
+  const id = crypto.randomUUID();
+  const orgKey = await newSharedKey();
+  await api.createOrg(s.token, { id, name, orgKey: await wrapSharedKey(orgKey, s.publicKey, aad.orgKey(id, s.userId)) });
+  return id;
+}
+
+export const sealLabel = (state: OrgState, name: string) => encryptJSON(state.orgKey.key, { name }, aad.logLabel(state.org.id));
+
+export async function openLabel(state: OrgState, label: string): Promise<string | null> {
+  try {
+    return (await decryptJSON<{ name: string }>(state.orgKey.key, label, aad.logLabel(state.org.id))).name;
+  } catch {
+    return null;
+  }
+}
+
+export async function createClient(s: Session, state: OrgState, name: string): Promise<string> {
+  const id = crypto.randomUUID();
+  await api.createClient(s.token, state.org.id, { id, data: await encryptJSON(state.orgKey.key, { name }, aad.client(id)) });
+  return id;
+}
+
+export async function renameClient(s: Session, state: OrgState, id: string, name: string) {
+  await api.updateClient(s.token, id, await encryptJSON(state.orgKey.key, { name }, aad.client(id)));
+}
+
+export async function createProject(s: Session, state: OrgState, clientId: string | null, name: string): Promise<string> {
+  return (await createProjectWithKey(s, state, clientId, name)).id;
+}
+
+export async function createProjectWithKey(s: Session, state: OrgState, clientId: string | null, name: string): Promise<{ id: string; key: SharedKey }> {
+  const id = crypto.randomUUID();
+  const key = await newSharedKey();
+  await api.createProject(s.token, state.org.id, {
+    id,
+    clientId,
+    data: await encryptJSON(state.orgKey.key, { name }, aad.project(id)),
+    keys: [{ userId: s.userId, wrappedKey: await wrapSharedKey(key, s.publicKey, aad.projectKey(id, s.userId)) }],
+  });
+  return { id, key };
+}
+
+export async function updateProject(s: Session, state: OrgState, id: string, name: string, clientId: string | null) {
+  await api.updateProject(s.token, id, await encryptJSON(state.orgKey.key, { name }, aad.project(id)), clientId);
+}
+
+export const byName = (a: { meta: { name: string } }, b: { meta: { name: string } }) =>
+  a.meta.name.localeCompare(b.meta.name, undefined, { sensitivity: 'base', numeric: true });
+
+export async function loadItems(s: Session, project: ProjectNode): Promise<DecryptedItem[]> {
+  const rows = await api.items(s.token, project.id);
+  return Promise.all(
+    rows.map(async (r) => ({
+      id: r.id,
+      meta: await decryptJSON<ItemMeta>(project.key!.key, r.meta, aad.itemMeta(r.id)),
+      rotateAfter: r.rotateAfter,
+      createdAt: r.createdAt,
+      updatedAt: r.updatedAt,
+      pending: r.pending,
+    })),
+  );
+}
+
+export async function revealSecret(s: Session, project: ProjectNode, itemId: string, purpose: RevealPurpose): Promise<ItemSecret> {
+  const { secret } = await api.revealSecret(s.token, itemId, purpose);
+  return decryptJSON<ItemSecret>(project.key!.key, secret, aad.itemSecret(itemId));
+}
+
+export async function saveItem(
+  s: Session,
+  project: ProjectNode,
+  item: { id: string; meta: ItemMeta; secret: ItemSecret },
+  opts: { isNew: boolean; rotated: boolean },
+): Promise<boolean> {
+  const meta = await encryptJSON(project.key!.key, item.meta, aad.itemMeta(item.id));
+  const secret = await encryptJSON(project.key!.key, item.secret, aad.itemSecret(item.id));
+  const r = opts.isNew
+    ? await api.createItem(s.token, project.id, { id: item.id, meta, secret })
+    : await api.updateItem(s.token, item.id, { meta, secret, rotated: opts.rotated });
+  return !!r.pending;
+}
+
+export async function moveItem(s: Session, from: ProjectNode, to: ProjectNode, item: { id: string; meta: ItemMeta }): Promise<boolean> {
+  const secret = await revealSecret(s, from, item.id, { action: 'move' });
+  const r = await api.moveItem(s.token, item.id, {
+    projectId: to.id,
+    meta: await encryptJSON(to.key!.key, item.meta, aad.itemMeta(item.id)),
+    secret: await encryptJSON(to.key!.key, secret, aad.itemSecret(item.id)),
+  });
+  return !!r.pending;
+}
+
+export async function addMemberByEmail(s: Session, state: OrgState, email: string, roleId: string): Promise<'added' | 'invited'> {
+  const found = await api.lookupUser(s.token, state.org.id, email);
+  if (!found.registered) throw new UserError(t('team.notRegistered', { email }));
+  await api.addMember(s.token, state.org.id, {
+    userId: found.userId,
+    roleId,
+    orgKey: await wrapSharedKey(state.orgKey, found.publicKey, aad.orgKey(state.org.id, found.userId)),
+  });
+  return 'added';
+}
+
+export async function activateMember(s: Session, state: OrgState, userId: string, publicKey: string) {
+  await api.activateMember(s.token, state.org.id, userId, await wrapSharedKey(state.orgKey, publicKey, aad.orgKey(state.org.id, userId)));
+}
+
+export async function createRequestLink(
+  s: Session,
+  project: ProjectNode,
+  templates: ItemType[],
+  message: string,
+  expiresInHours: number,
+): Promise<string> {
+  const id = crypto.randomUUID();
+  const pair = await generateKeyPair();
+  try {
+    const protectedPrivateKey = await encryptBytes(project.key!.key, pair.privateKeyPkcs8, aad.requestKey(id));
+    const { token } = await api.createRequest(s.token, project.id, {
+      id,
+      message,
+      templates,
+      publicKey: pair.publicKey,
+      protectedPrivateKey,
+      expiresInHours,
+    });
+    return `${publicBase()}/request/${id}#${token}`;
+  } finally {
+    pair.privateKeyPkcs8.fill(0);
+  }
+}
+
+export async function decryptSubmission(project: ProjectNode, r: RequestRow): Promise<Submission> {
+  const pkcs8 = await decryptBytes(project.key!.key, r.protectedPrivateKey, aad.requestKey(r.id));
+  const privateKey = await importPrivateKey(pkcs8);
+  pkcs8.fill(0);
+  const data = await unseal(privateKey, r.submission!, aad.requestSubmission(r.id));
+  return JSON.parse(new TextDecoder().decode(data)) as Submission;
+}
+
+export function inviteLink(id: string, token: string) {
+  return `${publicBase()}/invite/${id}#${token}`;
+}
+
+export async function importIntoProject(
+  s: Session,
+  projectId: string,
+  key: SharedKey,
+  items: ImportedItem[],
+  source: string,
+  onProgress?: (done: number) => void,
+  onPending?: () => void,
+): Promise<number> {
+  let done = 0;
+  const favorites: string[] = [];
+  for (let i = 0; i < items.length; i += 200) {
+    const chunk = await Promise.all(
+      items.slice(i, i + 200).map(async (it) => {
+        const id = crypto.randomUUID();
+        const { meta, secret } = splitFields(it.type, it.fields);
+        const strength: NonNullable<ItemMeta['strength']> = {};
+        if (secret.password) {
+          const level = passwordStrength(secret.password);
+          if (level) strength.password = level;
+        }
+        const metaObj: ItemMeta = {
+          type: it.type,
+          name: it.name.slice(0, 200),
+          fields: meta,
+          secretKeys: Object.keys(secret),
+          hasNotes: it.notes.trim() !== '',
+          ...(Object.keys(strength).length ? { strength } : {}),
+          ...(it.tags?.length ? { tags: it.tags.slice(0, 20) } : {}),
+        };
+        if (it.favorite) favorites.push(id);
+        return {
+          id,
+          meta: await encryptJSON(key.key, metaObj, aad.itemMeta(id)),
+          secret: await encryptJSON(key.key, { fields: secret, notes: it.notes } satisfies ItemSecret, aad.itemSecret(id)),
+        };
+      }),
+    );
+    const res = await api.bulkItems(s.token, projectId, chunk, source);
+    if (res.pending) onPending?.();
+    done += chunk.length;
+    onProgress?.(done);
+  }
+  for (const id of favorites) await api.setFavorite(s.token, id, true).catch(() => {});
+  return done;
+}

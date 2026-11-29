@@ -1,0 +1,435 @@
+import { itemSubtitle, itemUrl } from '../core/index.js';
+import { useEffect, useMemo, useState } from 'react';
+import { api, errorMessage } from '../api';
+import type { Session } from '../session';
+import { byName, canIn, sealLabel, loadItems, revealSecret, saveItem, type DecryptedItem, type OrgState, type ProjectNode } from '../workspace';
+import { AccessBadges, AccessDialog } from './AccessDialog';
+import { confirmAction } from './Confirm';
+import { Icon } from './Icon';
+import { Dialog } from './Dialog';
+import { ItemDetails } from './ItemDetails';
+import { ItemEditor, type EditorValue } from './ItemEditor';
+import { RequestsDialog } from './RequestsDialog';
+import { SiteIcon } from './SiteIcon';
+import { fmtDateTime, t, typeLabel } from '../i18n';
+import { Select } from './Select';
+
+interface Props {
+  session: Session;
+  state: OrgState;
+  project: ProjectNode;
+  onCopy: (text: string, label: string) => void;
+  onFlash: (text: string) => void;
+  onTreeChanged: () => void;
+  onBack: () => void;
+  onDelete: () => void;
+  selectedId: string | null;
+  onSelect: (id: string | null) => void;
+  onItemsLoaded: (items: DecryptedItem[]) => void;
+  reloadToken: number;
+  syncToken: number;
+  onItemDragStart: (itemId: string) => void;
+  onItemDragEnd: () => void;
+  onMoveItem: (itemId: string, toId: string) => void;
+  favorites: Set<string>;
+  onToggleFavorite: (itemId: string) => void;
+  onTag: (tag: string) => void;
+  knownTags: string[];
+  editRequest: string | null;
+  onEditRequestHandled: () => void;
+}
+
+type Editing = { value: EditorValue; isNew: boolean } | null;
+
+export function ProjectView({
+  session,
+  state,
+  project,
+  onCopy,
+  onFlash,
+  onTreeChanged,
+  onBack,
+  onDelete,
+  selectedId,
+  onSelect: setSelectedId,
+  onItemsLoaded,
+  reloadToken,
+  syncToken,
+  onItemDragStart,
+  onItemDragEnd,
+  onMoveItem,
+  favorites,
+  onToggleFavorite,
+  onTag,
+  knownTags,
+  editRequest,
+  onEditRequestHandled,
+}: Props) {
+  const [items, setItems] = useState<DecryptedItem[] | null>(null);
+  const [query, setQuery] = useState('');
+  const [editing, setEditing] = useState<Editing>(null);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [dialog, setDialog] = useState<'access' | 'requests' | 'move' | null>(null);
+  const canManage = canIn(project, 'manage');
+  const canCreate = canIn(project, 'create');
+  const canEdit = canIn(project, 'edit');
+  const canDelete = canIn(project, 'delete');
+  const client = state.clients.find((c) => c.id === project.clientId);
+
+  const reload = async () => {
+    if (!project.key) return;
+    try {
+      setItems(await loadItems(session, project));
+    } catch (e) {
+      setError(errorMessage(e));
+    }
+  };
+
+  useEffect(() => {
+    setItems(null);
+    setEditing(null);
+    setError(null);
+    reload();
+  }, [project.id, !!project.key, reloadToken]);
+
+  useEffect(() => {
+    if (syncToken) reload();
+  }, [syncToken]);
+
+  const visible = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return (items ?? [])
+      .filter((i) => !q || [i.meta.name, ...Object.values(i.meta.fields), ...(i.meta.tags ?? []).map((tag) => `#${tag}`)].some((f) => f.toLowerCase().includes(q)))
+      .sort(byName);
+  }, [items, query]);
+
+  const selected = items?.find((i) => i.id === selectedId) ?? null;
+  const moveTargets = state.projects.filter((p) => p.id !== project.id && p.key && canIn(p, 'create'));
+
+  useEffect(() => {
+    if (items) onItemsLoaded(items);
+  }, [items]);
+
+  useEffect(() => {
+    if (!editRequest || !items) return;
+    const target = items.find((i) => i.id === editRequest);
+    onEditRequestHandled();
+    if (target && canEdit) startEdit(target);
+  }, [editRequest, items]);
+
+  useEffect(() => {
+    if (selectedId) setEditing(null);
+  }, [selectedId]);
+
+  useEffect(() => {
+    if (!items || editing || (selectedId && selected)) return;
+    if (window.matchMedia('(min-width: 1001px)').matches && visible[0]) setSelectedId(visible[0].id);
+  }, [items, visible, selectedId, selected, editing]);
+
+  if (!project.key) {
+    return (
+      <div className="main-col">
+        <div className="empty big">
+          <span className="empty-icon">
+            <Icon name="lock" size={40} />
+          </span>
+          <h2>{t('err.no_project_access')}</h2>
+          <p>{t('project.noAccessText', { name: project.name })}</p>
+        </div>
+      </div>
+    );
+  }
+
+  function startNew() {
+    setEditing({
+      value: { id: crypto.randomUUID(), meta: { type: 'login', name: '', fields: {} }, secret: { fields: {}, notes: '' } },
+      isNew: true,
+    });
+  }
+
+  async function startEdit(item: DecryptedItem) {
+    try {
+      const secret = await revealSecret(session, project, item.id, { action: 'edit' });
+      setEditing({ value: { id: item.id, meta: item.meta, secret }, isNew: false });
+    } catch (e) {
+      setError(errorMessage(e));
+    }
+  }
+
+  async function save(value: EditorValue, rotated: boolean) {
+    setSaving(true);
+    setError(null);
+    try {
+      const pending = await saveItem(session, project, value, { isNew: editing!.isNew, rotated });
+      const wasNew = editing!.isNew;
+      setEditing(null);
+      setSelectedId(pending && wasNew ? null : value.id);
+      await reload();
+      onFlash(pending ? t('chg.sent') : t('set.saved'));
+      if (rotated) onTreeChanged();
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function remove(item: DecryptedItem) {
+    if (!(await confirmAction(t('project.deleteItemText', { name: item.meta.name }), { title: t('project.deleteItemTitle') }))) return;
+    try {
+      const r = await api.deleteItem(session.token, item.id, await sealLabel(state, item.meta.name));
+      if (!r.pending) setSelectedId(null);
+      await reload();
+      onFlash(r.pending ? t('chg.sent') : t('project.deleted'));
+    } catch (e) {
+      setError(errorMessage(e));
+    }
+  }
+
+  const showDetail = editing !== null || selected !== null;
+
+  return (
+    <div className={`project${showDetail ? ' show-detail' : ''}`}>
+      <section className="list-col" aria-label={t('project.items')}>
+        <div className="project-head">
+          <button className="icon-btn back-btn" onClick={onBack} aria-label={t('common.back')}>
+            <Icon name="back" />
+          </button>
+          <div className="project-title">
+            <span className="note small">{client?.name}</span>
+            <h2>{project.name}</h2>
+          </div>
+          {canManage && (
+            <button className="icon-btn" title={t('project.whoSees')} onClick={() => setDialog('access')}>
+              <Icon name="users" />
+            </button>
+          )}
+          {canCreate && (
+            <button className="icon-btn badge-host" title={t('project.requestByLink')} onClick={() => setDialog('requests')}>
+              <Icon name="send" />
+              {project.submittedRequests > 0 && <span className="dot">{project.submittedRequests}</span>}
+            </button>
+          )}
+          {canManage && (
+            <button className="icon-btn danger" title={t('ws.deleteFolder')} onClick={onDelete}>
+              <Icon name="trash" />
+            </button>
+          )}
+        </div>
+        <AccessBadges
+          session={session}
+          state={state}
+          target={{ kind: 'project', id: project.id, name: project.name, restricted: project.restricted }}
+          version={syncToken + reloadToken}
+          onOpen={canManage ? () => setDialog('access') : undefined}
+        />
+        <div className="search">
+          <Icon name="search" />
+          <input type="search" placeholder={t('project.search')} value={query} onChange={(e) => setQuery(e.target.value)} />
+        </div>
+        {canCreate && (
+          <button className="primary new-item" onClick={startNew}>
+            <Icon name="plus" /> {t('project.addItem')}
+          </button>
+        )}
+        <div className="items">
+          {items === null && !error && [0, 1, 2, 3].map((n) => <div key={n} className="skeleton" />)}
+          {items && visible.length === 0 && <div className="empty small">{query ? t('project.nothingFound') : t('project.empty')}</div>}
+          {visible.map((i, idx) => (
+            <button
+              key={i.id}
+              style={{ ['--i' as string]: Math.min(idx, 14) }}
+              className={`item${i.id === selectedId && !editing ? ' active' : ''}`}
+              onClick={() => {
+                setSelectedId(i.id);
+                setEditing(null);
+              }}
+              draggable={canDelete}
+              onDragStart={(e) => {
+                e.dataTransfer.setData('text/plain', i.meta.name);
+                e.dataTransfer.effectAllowed = 'move';
+                onItemDragStart(i.id);
+              }}
+              onDragEnd={onItemDragEnd}
+            >
+              <SiteIcon name={i.meta.name} url={itemUrl(i.meta)} />
+              <span className="item-text">
+                <span className="item-name">{i.meta.name}</span>
+                <span className="item-sub">{itemSubtitle(i.meta) || typeLabel(i.meta.type)}</span>
+              </span>
+              {i.pending ? (
+                <span className="item-flag pending" title={t('chg.pendingShort')}>
+                  <Icon name="clock" size={15} />
+                </span>
+              ) : i.rotateAfter ? (
+                <span className="item-flag" title={t('project.needRotate')}>
+                  <Icon name="alert" size={15} />
+                </span>
+              ) : favorites.has(i.id) ? (
+                <span className="item-fav" title={t('fav.title')}>
+                  <Icon name="star" size={14} filled />
+                </span>
+              ) : (
+                <span className="item-type">{typeLabel(i.meta.type)}</span>
+              )}
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <section className="detail-col">
+        {error && (
+          <div className="banner" role="alert">
+            <span>{error}</span>
+            <button className="icon-btn" onClick={() => setError(null)} aria-label={t('common.close')}>
+              <Icon name="close" size={16} />
+            </button>
+          </div>
+        )}
+        {editing ? (
+          <ItemEditor
+            key={editing.value.id}
+            initial={editing.value}
+            isNew={editing.isNew}
+            saving={saving}
+            onSave={save}
+            onCancel={() => setEditing(null)}
+            knownTags={knownTags}
+          />
+        ) : selected ? (
+          <ItemDetails
+            key={selected.id}
+            item={selected}
+            loadSecret={(purpose) => revealSecret(session, project, selected.id, purpose)}
+            onEvent={(action, field) => api.itemEvent(session.token, selected.id, { action, field }).catch(() => {})}
+            onBack={() => setSelectedId(null)}
+            onCopy={onCopy}
+            onEdit={canEdit ? () => startEdit(selected) : undefined}
+            onDelete={canDelete ? () => remove(selected) : undefined}
+            onMove={canDelete && moveTargets.length > 0 ? () => setDialog('move') : undefined}
+            onRotationOk={
+              canEdit && selected.rotateAfter
+                ? async () => {
+                    if (!(await confirmAction(t('item.rotateOkText', { name: selected.meta.name }), { title: t('item.rotateOkTitle'), confirmLabel: t('item.rotateOk') }))) return;
+                    try {
+                      await api.rotationOk(session.token, selected.id);
+                      await reload();
+                      onTreeChanged();
+                      onFlash(t('item.rotateOkDone'));
+                    } catch (e) {
+                      setError(errorMessage(e));
+                    }
+                  }
+                : undefined
+            }
+            pending={selected.pending ?? null}
+            onCancelPending={
+              selected.pending?.mine
+                ? async () => {
+                    try {
+                      await api.cancelChange(session.token, selected.pending!.id);
+                      await reload();
+                      onFlash(t('chg.cancelled'));
+                    } catch (e) {
+                      setError(errorMessage(e));
+                    }
+                  }
+                : undefined
+            }
+            favorite={favorites.has(selected.id)}
+            onFavorite={() => onToggleFavorite(selected.id)}
+            onTag={onTag}
+          />
+        ) : (
+          <div className="empty big">
+            <span className="empty-icon">
+              <Icon name="shield" size={40} />
+            </span>
+            <h2>{items?.length ? t('project.pickItem') : t('project.firstItem')}</h2>
+            {canCreate && !items?.length && <p>{t('project.firstItemText')}</p>}
+            {canCreate && !items?.length && (
+              <button className="primary" onClick={() => setDialog('requests')}>
+                <Icon name="send" /> {t('project.requestShort')}
+              </button>
+            )}
+          </div>
+        )}
+      </section>
+
+      {dialog === 'move' && selected && (
+        <MoveDialog
+          name={selected.meta.name}
+          folders={moveTargets}
+          onClose={() => setDialog(null)}
+          onMove={(toId) => {
+            setDialog(null);
+            onMoveItem(selected.id, toId);
+          }}
+        />
+      )}
+      {dialog === 'access' && (
+        <AccessDialog
+          session={session}
+          state={state}
+          target={{ kind: 'project', id: project.id, name: project.name, restricted: project.restricted }}
+          onChanged={onTreeChanged}
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {dialog === 'requests' && (
+        <RequestsDialog
+          session={session}
+          project={project}
+          onClose={() => {
+            setDialog(null);
+            onTreeChanged();
+          }}
+          onImported={() => {
+            reload();
+            onFlash(t('project.imported'));
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function MoveDialog({
+  name,
+  folders,
+  onClose,
+  onMove,
+}: {
+  name: string;
+  folders: ProjectNode[];
+  onClose: () => void;
+  onMove: (toId: string) => void;
+}) {
+  const [to, setTo] = useState(folders[0]?.id ?? '');
+  return (
+    <Dialog title={t('item.moveTitle', { name })} onClose={onClose}>
+      <form
+        className="stack"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (to) onMove(to);
+        }}
+      >
+        <label>
+          {t('item.moveTo')}
+          <Select autoFocus value={to} onChange={setTo} options={folders.map((f) => ({ value: f.id, label: f.name }))} />
+        </label>
+        <p className="note">{t('item.moveHint')}</p>
+        <div className="actions">
+          <button type="button" className="pill" onClick={onClose}>
+            {t('common.cancel')}
+          </button>
+          <button className="pill primary" disabled={!to}>
+            {t('item.move')}
+          </button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
