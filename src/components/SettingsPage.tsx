@@ -49,8 +49,10 @@ function useAction() {
     try {
       const msg = await fn();
       if (msg) setMessage(msg);
+      return true;
     } catch (e) {
       setError(errorMessage(e));
+      return false;
     } finally {
       setBusy(false);
     }
@@ -861,7 +863,13 @@ function TeamLogoEditor({ session, state, onChanged }: { session: Session; state
 
 export function TeamSection({ session, state, onOrgChanged, heading = true }: { session: Session; state: OrgState; onOrgChanged: () => void; heading?: boolean }) {
   const [orgName, setOrgName] = useState(state.org.name);
+  const [flags, setFlags] = useState({ require2fa: state.org.require2fa, requireApproval: state.org.requireApproval });
   const { busy, run, status } = useAction();
+
+  useEffect(() => {
+    setFlags({ require2fa: state.org.require2fa, requireApproval: state.org.requireApproval });
+  }, [state.org.require2fa, state.org.requireApproval]);
+
   const save = (patch: { name?: string; require2fa?: boolean; requireApproval?: boolean }) =>
     run(async () => {
       await api.updateOrg(session.token, state.org.id, patch);
@@ -869,50 +877,105 @@ export function TeamSection({ session, state, onOrgChanged, heading = true }: { 
       return t('set.saved');
     });
 
+  const dirty = orgName.trim() !== '' && orgName.trim() !== state.org.name;
+  const saveName = () => {
+    if (dirty && !busy) save({ name: orgName.trim() });
+  };
+
+  const toggle = (key: 'require2fa' | 'requireApproval', value: boolean) => {
+    setFlags((f) => ({ ...f, [key]: value }));
+    save({ [key]: value }).then((ok) => {
+      if (!ok) setFlags((f) => ({ ...f, [key]: !value }));
+    });
+  };
+
   return (
     <>
       {heading && <Heading>{t('set.nav.team')}</Heading>}
-      <div className="gh-profile">
-      <form
-        className="gh-fields narrow"
-        onSubmit={(e) => {
-          e.preventDefault();
-          save({ name: orgName.trim() });
-        }}
-      >
-        <div className="gh-field">
-          <label htmlFor="org-name" className="gh-label">
-            {t('set.teamName')}
-          </label>
-          <input id="org-name" value={orgName} onChange={(e) => setOrgName(e.target.value)} maxLength={100} />
-        </div>
-        <div>
-          <button className="pill" disabled={busy || !orgName.trim() || orgName.trim() === state.org.name}>
-            {t('common.save')}
-          </button>
-        </div>
-      </form>
-      <TeamLogoEditor session={session} state={state} onChanged={onOrgChanged} />
+      <div className="gh-profile team-identity">
+        <form
+          className="gh-fields narrow"
+          onSubmit={(e) => {
+            e.preventDefault();
+            saveName();
+          }}
+        >
+          <div className="gh-field">
+            <label htmlFor="org-name" className="gh-label">
+              {t('set.teamName')}
+            </label>
+            <div className="name-row">
+              <input id="org-name" value={orgName} onChange={(e) => setOrgName(e.target.value)} onBlur={saveName} maxLength={100} />
+              {dirty && (
+                <button className="pill primary" type="submit" disabled={busy}>
+                  {t('common.save')}
+                </button>
+              )}
+            </div>
+            <p className="gh-note">{t('set.teamNameHint')}</p>
+          </div>
+          {status}
+        </form>
+        <TeamLogoEditor session={session} state={state} onChanged={onOrgChanged} />
       </div>
       <Sub>{t('set.security')}</Sub>
-      <Toggle
-        id="org-2fa"
-        title={t('set.require2fa')}
-        hint={t('set.require2faHint')}
-        checked={state.org.require2fa}
-        disabled={busy}
-        onChange={(v) => save({ require2fa: v })}
-      />
-      <Toggle
-        id="org-approval"
-        title={t('chg.setting')}
-        hint={t('chg.settingHint')}
-        checked={state.org.requireApproval}
-        disabled={busy}
-        onChange={(v) => save({ requireApproval: v })}
-      />
-      {status}
+      <div className="setting-cards">
+        <SettingCard
+          icon="shield"
+          title={t('set.require2fa')}
+          hint={t('set.require2faHint')}
+          checked={flags.require2fa}
+          disabled={busy}
+          onChange={(v) => toggle('require2fa', v)}
+        />
+        <SettingCard
+          icon="check"
+          title={t('chg.setting')}
+          hint={t('chg.settingHint')}
+          checked={flags.requireApproval}
+          disabled={busy}
+          onChange={(v) => toggle('requireApproval', v)}
+        />
+      </div>
     </>
+  );
+}
+
+function SettingCard({
+  icon,
+  title,
+  hint,
+  checked,
+  disabled,
+  onChange,
+}: {
+  icon: IconName;
+  title: string;
+  hint: string;
+  checked: boolean;
+  disabled?: boolean;
+  onChange: (v: boolean) => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      className={checked ? 'setting-card on' : 'setting-card'}
+      disabled={disabled}
+      onClick={() => onChange(!checked)}
+    >
+      <span className="unlock-icon">
+        <Icon name={icon} size={16} />
+      </span>
+      <span className="unlock-text">
+        <span className="unlock-title">{title}</span>
+        <span className="gh-note">{hint}</span>
+      </span>
+      <span className="switch" aria-hidden="true">
+        <span />
+      </span>
+    </button>
   );
 }
 

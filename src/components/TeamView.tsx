@@ -19,7 +19,7 @@ import { confirmAction } from './Confirm';
 import { Dialog } from './Dialog';
 import { Icon } from './Icon';
 import { UserAvatar } from './UserAvatar';
-import { fmtDate, fmtDateTime, t, type Key } from '../i18n';
+import { fmtDate, fmtDateTime, t, tp, type Key } from '../i18n';
 import { Select } from './Select';
 import { TeamSection } from './SettingsPage';
 
@@ -139,7 +139,7 @@ export function TeamView({ session, state, onFlash, onChanged, onBack, onOrgChan
         </button>
         <div>
           <h1>{t('ws.team')}</h1>
-          <p className="note">{org.name}</p>
+          <p className="note">{tab === 'settings' ? tp('team.membersCount', active.length) : org.name}</p>
         </div>
       </header>
 

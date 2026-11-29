@@ -4255,3 +4255,116 @@ button.chg-reveal {
   padding: 0;
   margin: 2px 0 0;
 }
+.team-settings {
+  gap: 1.25rem;
+  padding-top: 0.5rem;
+}
+.team-settings > .gh-subheading {
+  margin-top: 0.75rem;
+}
+.name-row {
+  display: flex;
+  gap: 0.5rem;
+  min-width: 0;
+}
+.name-row > input {
+  flex: 1;
+  min-width: 0;
+}
+.name-row > .pill {
+  flex: none;
+  height: 34px;
+}
+.team-settings .team-logo .gh-avatar-frame > .avatar {
+  width: 104px !important;
+  height: 104px !important;
+  font-size: 2.6rem !important;
+}
+.team-settings .team-logo .gh-note {
+  max-width: 200px;
+}
+.team-settings .gh-avatar-edit {
+  left: 50%;
+  bottom: 8px;
+  transform: translateX(-50%);
+}
+.setting-cards {
+  display: grid;
+  gap: 0.6rem;
+}
+button.setting-card {
+  height: auto;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.8rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+  color: var(--text);
+  font-weight: 400;
+  text-align: left;
+  white-space: normal;
+  transition: border-color 0.12s;
+}
+button.setting-card:hover:not(:disabled) {
+  border-color: var(--line-strong);
+  background: var(--panel);
+}
+button.setting-card:active:not(:disabled) {
+  transform: none;
+}
+button.setting-card.on {
+  border-color: var(--accent);
+}
+.setting-card .unlock-icon {
+  margin-top: 0;
+}
+.setting-card .unlock-text {
+  flex: 1;
+}
+.switch {
+  flex: none;
+  position: relative;
+  width: 38px;
+  height: 22px;
+  border-radius: 999px;
+  background: var(--line-strong);
+  transition: background 0.15s;
+}
+.switch > span {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 25%);
+  transition: transform 0.18s var(--ease);
+}
+.setting-card.on .switch {
+  background: var(--accent);
+}
+.setting-card.on .switch > span {
+  transform: translateX(16px);
+}
+.team-settings .gh-avatar-edit {
+  left: auto;
+  right: -8px;
+  bottom: -8px;
+  transform: none;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  gap: 0;
+  justify-content: center;
+  border-radius: 50%;
+  font-size: 0;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 18%);
+}
+.team-settings .gh-avatar-edit .icon {
+  width: 15px;
+  height: 15px;
+}
