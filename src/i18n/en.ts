@@ -277,8 +277,6 @@ export const en: Dict = {
   'item.created': 'Created',
   'item.openSite': 'Open site',
   'item.rotateWarning': 'A removed team member may have seen this entry. Change the password at the service and update the entry.',
-  'item.clickToShowCode': 'Click to show the code',
-  'item.showCode': 'Show code',
   'item.badTotp': 'Couldn’t read the 2FA code. Paste the secret key from the service settings.',
 
   'project.items': 'Entries',

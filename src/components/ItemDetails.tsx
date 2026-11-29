@@ -1,5 +1,5 @@
 import { expiryState, formatCardNumber, itemUrl, TEMPLATES, type FieldDef, type ItemSecret } from '../core/index.js';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { errorMessage, type PendingInfo, type RevealPurpose } from '../api';
 import { safeHttpUrl } from '../hooks';
 import type { DecryptedItem } from '../workspace';
@@ -135,7 +135,7 @@ export function ItemDetails({ item, loadSecret, onEvent, onBack, onCopy, onEdit,
       });
       return;
     }
-    if (!(await fetchSecret(f.kind === 'totp' ? { action: 'totp' } : { action: 'show', field: f.key }))) return;
+    if (!(await fetchSecret({ action: 'show', field: f.key }))) return;
     setShown((prev) => new Set(prev).add(f.key));
   }
 
@@ -161,6 +161,11 @@ export function ItemDetails({ item, loadSecret, onEvent, onBack, onCopy, onEdit,
   const cvvField = secretFields.find((f) => f.key === 'cvv');
   const expiryField = publicFields.find((f) => f.key === 'expiry');
   const holderField = publicFields.find((f) => f.key === 'cardholder');
+  const hasTotp = secretFields.some((f) => f.kind === 'totp');
+
+  useEffect(() => {
+    if (hasTotp) fetchSecret({ action: 'totp' });
+  }, [hasTotp]);
 
   function renderPublic(f: FieldDef) {
     const v = item.meta.fields[f.key]!;
@@ -197,7 +202,7 @@ export function ItemDetails({ item, loadSecret, onEvent, onBack, onCopy, onEdit,
     if (f.kind === 'totp') {
       return (
         <Row key={f.key} icon="clock" label={fieldLabel(f)}>
-          {isShown && v ? (
+          {v ? (
             <TotpCode
               value={v}
               onCopy={(code) => {
@@ -206,9 +211,8 @@ export function ItemDetails({ item, loadSecret, onEvent, onBack, onCopy, onEdit,
               }}
             />
           ) : (
-            <span className="value muted">{t('item.clickToShowCode')}</span>
+            <span className="value muted mono">••• •••</span>
           )}
-          <RowAction icon={isShown ? 'eyeOff' : 'eye'} label={t('item.showCode')} onClick={() => toggle(f)} />
         </Row>
       );
     }
