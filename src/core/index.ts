@@ -9,3 +9,4 @@ export * from './totp.js';
 export * from './generator.js';
 export * from './importers.js';
 export * from './recovery.js';
+export * from './card.js';

@@ -1,9 +1,9 @@
-import { ITEM_TYPES, itemUrl, parseTotp, splitFields, TEMPLATES, type ItemMeta, type ItemSecret, type ItemType } from '../core/index.js';
+import { cardDigits, cardSummary, formatCardNumber, formatExpiry, ITEM_TYPES, luhnValid, parseTotp, splitFields, TEMPLATES, type ItemMeta, type ItemSecret, type ItemType } from '../core/index.js';
 import { useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { Generator } from './Generator';
 import { passwordStrength, StrengthMeter } from './StrengthMeter';
 import { Icon, type IconName } from './Icon';
-import { SiteIcon } from './SiteIcon';
+import { CardVisual, EntryIcon } from './CardVisual';
 import { fieldLabel, fieldPlaceholder, namePlaceholder, t, typeLabel } from '../i18n';
 import { FIELD_ICON } from './ItemDetails';
 import { AutoTextarea } from './AutoTextarea';
@@ -66,6 +66,8 @@ export function ItemEditor({ initial, isNew, saving, onSave, onCancel, knownTags
       ...(Object.keys(strength).length ? { strength } : {}),
       ...(tags.length ? { tags } : {}),
     };
+    const summary = type === 'card' ? cardSummary(secret.cardNumber ?? '') : null;
+    if (summary) metaObj.card = summary;
     const rotated = !isNew && Object.keys({ ...secret, ...initial.secret.fields }).some((k) => (secret[k] ?? '') !== (initial.secret.fields[k] ?? ''));
     onSave({ id: initial.id, meta: metaObj, secret: { fields: secret, notes } }, rotated);
   }
@@ -76,7 +78,11 @@ export function ItemEditor({ initial, isNew, saving, onSave, onCancel, knownTags
         <button type="button" className="icon-btn back-btn" onClick={onCancel} aria-label={t('common.back')}>
           <Icon name="back" />
         </button>
-        <SiteIcon name={name || '?'} url={itemUrl({ type, name, fields: values })} size="lg" debounceMs={700} />
+        <EntryIcon
+          meta={{ type, name: name || '?', fields: values, ...(type === 'card' ? { card: cardSummary(values.cardNumber ?? '') ?? undefined } : {}) }}
+          size="lg"
+          debounceMs={700}
+        />
         <div className="detail-title">
           <h2>{isNew ? t('item.newTitle') : t('item.editTitle')}</h2>
           <span>{typeLabel(type)}</span>
@@ -108,6 +114,10 @@ export function ItemEditor({ initial, isNew, saving, onSave, onCancel, knownTags
           </div>
         )}
 
+        {type === 'card' && (
+          <CardVisual data={{ cardholder: values.cardholder, number: values.cardNumber || null, expiry: values.expiry, bank: values.bank, name }} revealed />
+        )}
+
         <div className="group">
           <Field icon="note" label={t('item.name')}>
             <input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder={namePlaceholder(type)} />
@@ -122,6 +132,59 @@ export function ItemEditor({ initial, isNew, saving, onSave, onCancel, knownTags
                 return (
                   <Field key={f.key} icon="terminal" label={fieldLabel(f)}>
                     <AutoTextarea minRows={2} className="mono" value={v} onChange={(e) => set(f.key, e.target.value)} placeholder={fieldPlaceholder(f)} spellCheck={false} />
+                  </Field>
+                );
+              }
+              if (f.kind === 'cardNumber') {
+                const bad = cardDigits(v).length >= 13 && !luhnValid(v);
+                return (
+                  <div key={f.key}>
+                    <Field icon={FIELD_ICON[f.key] ?? 'card'} label={fieldLabel(f)}>
+                      <input
+                        className="mono"
+                        inputMode="numeric"
+                        autoComplete="cc-number"
+                        value={v}
+                        placeholder={fieldPlaceholder(f)}
+                        onChange={(e) => set(f.key, formatCardNumber(e.target.value))}
+                      />
+                    </Field>
+                    {bad && <p className="field-warn">{t('card.badNumber')}</p>}
+                  </div>
+                );
+              }
+              if (f.kind === 'expiry') {
+                return (
+                  <Field key={f.key} icon={FIELD_ICON[f.key] ?? 'clock'} label={fieldLabel(f)}>
+                    <input
+                      className="mono"
+                      inputMode="numeric"
+                      autoComplete="cc-exp"
+                      maxLength={5}
+                      value={v}
+                      placeholder={fieldPlaceholder(f)}
+                      onChange={(e) => set(f.key, formatExpiry(e.target.value, v))}
+                    />
+                  </Field>
+                );
+              }
+              if (f.kind === 'code') {
+                const masked = !visible.has(f.key);
+                return (
+                  <Field key={f.key} icon={FIELD_ICON[f.key] ?? 'key'} label={fieldLabel(f)}>
+                    <input
+                      type={masked ? 'password' : 'text'}
+                      className="mono"
+                      inputMode="numeric"
+                      autoComplete={f.key === 'cvv' ? 'cc-csc' : 'off'}
+                      maxLength={f.key === 'cvv' ? 4 : 8}
+                      value={v}
+                      placeholder={fieldPlaceholder(f)}
+                      onChange={(e) => set(f.key, cardDigits(e.target.value))}
+                    />
+                    <button type="button" className="icon-btn row-action" onClick={() => toggle(f.key)} title={masked ? t('common.show') : t('common.hide')}>
+                      <Icon name={masked ? 'eye' : 'eyeOff'} size={16} />
+                    </button>
                   </Field>
                 );
               }

@@ -1,7 +1,7 @@
 
-export type ItemType = 'login' | 'hosting' | 'ssh' | 'ftp' | 'database' | 'domain' | 'cms' | 'social' | 'note';
+export type ItemType = 'login' | 'hosting' | 'ssh' | 'ftp' | 'database' | 'domain' | 'cms' | 'social' | 'card' | 'note';
 
-export type FieldKind = 'text' | 'url' | 'password' | 'totp' | 'textarea' | 'number';
+export type FieldKind = 'text' | 'url' | 'password' | 'totp' | 'textarea' | 'number' | 'cardNumber' | 'expiry' | 'code';
 
 export interface FieldDef {
   key: string;
@@ -66,6 +66,17 @@ export const TEMPLATES: Record<ItemType, Template> = {
     icon: 'users',
     fields: [{ ...url, placeholder: 'https://instagram.com/...' }, username, password, totp],
   },
+  card: {
+    icon: 'card',
+    fields: [
+      { key: 'cardholder', label: 'cardholder', kind: 'text', placeholder: 'TARAS SHEVCHENKO' },
+      { key: 'cardNumber', label: 'cardNumber', kind: 'cardNumber', secret: true, placeholder: '0000 0000 0000 0000' },
+      { key: 'expiry', label: 'expiry', kind: 'expiry', placeholder: 'MM/YY' },
+      { key: 'cvv', label: 'cvv', kind: 'code', secret: true, placeholder: '•••' },
+      { key: 'pin', label: 'pin', kind: 'code', secret: true, placeholder: '••••' },
+      { key: 'bank', label: 'bank', kind: 'text' },
+    ],
+  },
   note: { icon: 'note', fields: [] },
 };
 
@@ -79,6 +90,7 @@ export interface ItemMeta {
   hasNotes?: boolean;
   strength?: Record<string, 'weak' | 'fair' | 'good'>;
   tags?: string[];
+  card?: { brand: string; last4: string };
 }
 
 export interface ItemSecret {
@@ -102,5 +114,6 @@ export function itemUrl(meta: ItemMeta): string {
 }
 
 export function itemSubtitle(meta: ItemMeta): string {
+  if (meta.type === 'card') return meta.card ? `•••• ${meta.card.last4}` : meta.fields.bank || meta.fields.cardholder || '';
   return meta.fields.username || meta.fields.domain || meta.fields.host || meta.fields.url || '';
 }

@@ -1,4 +1,4 @@
-import { itemSubtitle, itemUrl } from '../core/index.js';
+import { itemSubtitle } from '../core/index.js';
 import { useEffect, useState, type ReactNode } from 'react';
 import { api } from '../api';
 import { t, typeLabel } from '../i18n';
@@ -6,7 +6,7 @@ import type { Session } from '../session';
 import { byName, canIn, loadItems, revealSecret, type DecryptedItem, type OrgState, type ProjectNode } from '../workspace';
 import { Icon, type IconName } from './Icon';
 import { ItemDetails } from './ItemDetails';
-import { SiteIcon } from './SiteIcon';
+import { EntryIcon } from './CardVisual';
 
 export interface Entry {
   item: DecryptedItem;
@@ -135,7 +135,7 @@ export function CollectionView({
               className={`item${e.item.id === selectedId ? ' active' : ''}`}
               onClick={() => setSelectedId(e.item.id)}
             >
-              <SiteIcon name={e.item.meta.name} url={itemUrl(e.item.meta)} />
+              <EntryIcon meta={e.item.meta} />
               <span className="item-text">
                 <span className="item-name">{e.item.meta.name}</span>
                 <span className="item-sub">{folderPath(state, e.project)}</span>

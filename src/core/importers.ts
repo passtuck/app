@@ -1,5 +1,6 @@
 import type { ItemType } from './templates.js';
 import { ITEM_TYPES } from './templates.js';
+import { formatCardNumber, normalizeExpiry } from './card.js';
 import { decryptExport, type PasstuckEncryptedExport, type PasstuckExport } from './recovery.js';
 
 export interface ImportedItem {
@@ -230,6 +231,17 @@ export function importBitwardenJson(data: {
       });
       continue;
     }
+    if (it.type === 3 && it.card) {
+      const c = it.card;
+      const fields: Record<string, string> = {};
+      if (c.cardholderName) fields.cardholder = c.cardholderName;
+      if (c.number) fields.cardNumber = formatCardNumber(c.number);
+      const expiry = normalizeExpiry(c.expMonth, c.expYear);
+      if (expiry) fields.expiry = expiry;
+      if (c.code) fields.cvv = c.code;
+      items.push({ type: 'card', name: it.name || 'Card', fields, notes: [it.notes ?? '', ...extra].filter(Boolean).join('\n'), folder });
+      continue;
+    }
     if (it.type === 3 || it.type === 4) {
       const details = describe(it.type === 3 ? it.card : it.identity);
       items.push({ type: 'note', name: it.name || 'Note', fields: {}, notes: [it.notes ?? '', ...details, ...extra].filter(Boolean).join('\n'), folder });
@@ -287,6 +299,32 @@ export function import1pux(data: { accounts?: { vaults?: { attrs?: { name?: stri
       for (const it of vault.items ?? []) {
         if (it.state === 'archived') {
           skipped++;
+          continue;
+        }
+        if (it.categoryUuid === '002') {
+          const fields: Record<string, string> = {};
+          const extra: string[] = [];
+          for (const sec of it.details?.sections ?? []) {
+            for (const f of sec.fields ?? []) {
+              const v = opValue(f.value);
+              if (!v) continue;
+              const id = (f.id ?? '').toLowerCase();
+              if (id === 'cardholder') fields.cardholder = v.text;
+              else if (id === 'ccnum') fields.cardNumber = formatCardNumber(v.text);
+              else if (id === 'cvv') fields.cvv = v.text;
+              else if (id === 'pin') fields.pin = v.text;
+              else if (id === 'bank') fields.bank = v.text;
+              else if (id === 'expiry' && /^\d{6}$/.test(v.text)) fields.expiry = normalizeExpiry(v.text.slice(4), v.text.slice(0, 4));
+              else if (id !== 'type') extra.push(`${f.title || f.id || sec.title || ''}: ${v.text}`);
+            }
+          }
+          items.push({
+            type: 'card',
+            name: it.overview?.title || 'Card',
+            fields,
+            notes: [it.details?.notesPlain ?? '', ...extra].filter(Boolean).join('\n'),
+            folder,
+          });
           continue;
         }
         const login = it.details?.loginFields ?? [];

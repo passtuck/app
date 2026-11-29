@@ -11,6 +11,7 @@ import {
   unwrapSharedKey,
   wrapSharedKey,
   splitFields,
+  cardSummary,
   type ImportedItem,
   type ItemMeta,
   type ItemSecret,
@@ -300,6 +301,10 @@ export async function importIntoProject(
           ...(Object.keys(strength).length ? { strength } : {}),
           ...(it.tags?.length ? { tags: it.tags.slice(0, 20) } : {}),
         };
+        if (it.type === 'card' && secret.cardNumber) {
+          const summary = cardSummary(secret.cardNumber);
+          if (summary) metaObj.card = summary;
+        }
         if (it.favorite) favorites.push(id);
         return {
           id,

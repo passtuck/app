@@ -1,4 +1,4 @@
-import { fingerprint, itemUrl } from '../core/index.js';
+import { fingerprint } from '../core/index.js';
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type FormEvent } from 'react';
 import { api, ApiError, errorMessage, subscribeEvents, type OrgInfo } from '../api';
 import { APP_NAME, CLIPBOARD_CLEAR_MS } from '../config';
@@ -42,7 +42,7 @@ import { LogView } from './LogView';
 import { ProjectView } from './ProjectView';
 import { OrgSwitcher } from './OrgSwitcher';
 import { SettingsPage } from './SettingsPage';
-import { SiteIcon } from './SiteIcon';
+import { EntryIcon } from './CardVisual';
 import { TeamView } from './TeamView';
 import { TwoFactorSetup } from './TwoFactorSetup';
 import { UserAvatar } from './UserAvatar';
@@ -752,7 +752,7 @@ export function Workspace({ session, invite, onInviteHandled, onLock, onPassword
                   onDragEnd={endDrag}
                   title={it.meta.name}
                 >
-                  <SiteIcon name={it.meta.name} url={itemUrl(it.meta)} size="sm" />
+                  <EntryIcon meta={it.meta} size="sm" />
                   <span className="tree-label">{it.meta.name}</span>
                   {it.pending ? (
                     <span className="tree-pending" title={t('chg.pendingShort')}>

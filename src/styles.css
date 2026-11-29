@@ -4451,3 +4451,280 @@ button.setting-card.on {
     align-items: start;
   }
 }
+.card-visual {
+  --card-a: #6b55d6;
+  --card-b: #9985f2;
+  --card-c: #c7bbff;
+  position: relative;
+  width: min(100%, 380px);
+  aspect-ratio: 1.586;
+  display: grid;
+  grid-template-rows: auto 1fr auto auto;
+  gap: 0.35rem;
+  padding: clamp(0.9rem, 5%, 1.25rem) clamp(1rem, 6%, 1.4rem);
+  overflow: hidden;
+  border-radius: 16px;
+  background:
+    radial-gradient(120% 90% at 100% 0%, color-mix(in srgb, var(--card-c) 55%, transparent) 0%, transparent 55%),
+    radial-gradient(90% 120% at 0% 100%, color-mix(in srgb, var(--card-a) 80%, #000) 0%, transparent 60%),
+    linear-gradient(135deg, var(--card-a) 0%, var(--card-b) 100%);
+  color: #fff;
+  box-shadow:
+    0 1px 0 rgb(255 255 255 / 18%) inset,
+    0 18px 36px -18px color-mix(in srgb, var(--card-a) 70%, #000),
+    0 2px 6px rgb(0 0 0 / 12%);
+  user-select: none;
+  isolation: isolate;
+  container-type: inline-size;
+}
+.card-visual::after {
+  content: '';
+  position: absolute;
+  inset: -40% -10% auto auto;
+  width: 70%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 28px solid rgb(255 255 255 / 6%);
+  z-index: -1;
+}
+.card-shine {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(115deg, transparent 30%, rgb(255 255 255 / 14%) 45%, transparent 60%);
+  pointer-events: none;
+  z-index: -1;
+}
+.card-visual.brand-visa {
+  --card-a: #14213d;
+  --card-b: #2b4fc7;
+  --card-c: #6f8dff;
+}
+.card-visual.brand-mastercard {
+  --card-a: #16151c;
+  --card-b: #3b3548;
+  --card-c: #ff8a3d;
+}
+.card-visual.brand-maestro {
+  --card-a: #0f2a4a;
+  --card-b: #23558f;
+  --card-c: #4fb3ff;
+}
+.card-visual.brand-amex {
+  --card-a: #0b4f66;
+  --card-b: #1d8fb2;
+  --card-c: #9be2f5;
+}
+.card-visual.brand-unionpay {
+  --card-a: #5c0f1f;
+  --card-b: #b3203b;
+  --card-c: #3a7bd5;
+}
+.card-visual.brand-jcb,
+.card-visual.brand-discover {
+  --card-a: #1d3b2c;
+  --card-b: #2f8a5d;
+  --card-c: #f2b84b;
+}
+.card-visual.brand-prostir {
+  --card-a: #0c4a3e;
+  --card-b: #12876c;
+  --card-c: #ffd54a;
+}
+.card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-width: 0;
+}
+.card-bank {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 20%);
+}
+.brand-mark-svg {
+  flex: none;
+  display: block;
+  color: #fff;
+}
+.brand-mark-text {
+  flex: none;
+  font-weight: 900;
+  font-style: italic;
+  letter-spacing: 0.02em;
+  color: #fff;
+  line-height: 1;
+}
+.card-middle {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  color: rgb(255 255 255 / 85%);
+}
+.card-chip {
+  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 25%));
+}
+.card-number-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+.card-number {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  font-size: clamp(1rem, 5.2cqi, 1.3rem);
+  letter-spacing: 0.08em;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 30%);
+}
+button.card-eye {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: 8px;
+  background: rgb(255 255 255 / 16%);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  backdrop-filter: blur(4px);
+}
+button.card-eye:hover:not(:disabled) {
+  background: rgb(255 255 255 / 26%);
+  color: #fff;
+}
+.card-bottom {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+  min-width: 0;
+}
+.card-holder,
+.card-expiry {
+  display: grid;
+  gap: 0.1rem;
+  min-width: 0;
+}
+.card-expiry {
+  flex: none;
+  text-align: right;
+}
+.card-label {
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgb(255 255 255 / 65%);
+}
+.card-value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.9rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 25%);
+}
+.card-expiry.expired .card-value {
+  color: #ffb4bd;
+}
+.card-expiry.soon .card-value {
+  color: #ffe08a;
+}
+.detail-body > .card-visual,
+.detail .card-visual {
+  justify-self: start;
+  margin-bottom: 0.25rem;
+}
+.card-mini {
+  --card-a: #6b55d6;
+  --card-b: #9985f2;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: var(--r);
+  background: linear-gradient(135deg, var(--card-a), var(--card-b));
+  color: #fff;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 12%);
+}
+.card-mini.size-sm {
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+}
+.card-mini.size-md {
+  width: 34px;
+  height: 34px;
+}
+.card-mini.size-lg {
+  width: 48px;
+  height: 48px;
+  border-radius: 11px;
+}
+.card-mini.size-sm .brand-mark-svg,
+.card-mini.size-sm .brand-mark-text {
+  transform: scale(0.75);
+}
+.card-mini.size-lg .brand-mark-svg {
+  height: 16px;
+}
+.card-mini.brand-visa {
+  --card-a: #14213d;
+  --card-b: #2b4fc7;
+}
+.card-mini.brand-mastercard {
+  --card-a: #16151c;
+  --card-b: #3b3548;
+}
+.card-mini.brand-maestro {
+  --card-a: #0f2a4a;
+  --card-b: #23558f;
+}
+.card-mini.brand-amex {
+  --card-a: #0b4f66;
+  --card-b: #1d8fb2;
+}
+.card-mini.brand-unionpay {
+  --card-a: #5c0f1f;
+  --card-b: #b3203b;
+}
+.card-mini.brand-jcb,
+.card-mini.brand-discover {
+  --card-a: #1d3b2c;
+  --card-b: #2f8a5d;
+}
+.card-mini.brand-prostir {
+  --card-a: #0c4a3e;
+  --card-b: #12876c;
+}
+.expiry-badge {
+  flex: none;
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+.expiry-badge.expired {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+.expiry-badge.soon {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+.field-warn {
+  margin: 0.15rem 0 0.4rem 3.1rem;
+  font-size: 0.78rem;
+  color: var(--warn);
+}

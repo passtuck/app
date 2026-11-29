@@ -1,11 +1,11 @@
-import { itemUrl, TEMPLATES, type FieldDef, type ItemSecret } from '../core/index.js';
+import { expiryState, formatCardNumber, itemUrl, TEMPLATES, type FieldDef, type ItemSecret } from '../core/index.js';
 import { useState, type ReactNode } from 'react';
 import { errorMessage, type PendingInfo, type RevealPurpose } from '../api';
 import { safeHttpUrl } from '../hooks';
 import type { DecryptedItem } from '../workspace';
 import { Icon, type IconName } from './Icon';
 import { passwordStrength, StrengthBadge } from './StrengthMeter';
-import { SiteIcon } from './SiteIcon';
+import { CardVisual, cardFromMeta, EntryIcon } from './CardVisual';
 import { TotpCode } from './TotpCode';
 import { fieldLabel, fmtDateTime, t, typeLabel, type Key } from '../i18n';
 
@@ -39,7 +39,19 @@ export const FIELD_ICON: Record<string, IconName> = {
   database: 'database',
   domain: 'globe',
   privateKey: 'terminal',
+  cardholder: 'user',
+  cardNumber: 'card',
+  expiry: 'clock',
+  cvv: 'key',
+  pin: 'grid',
+  bank: 'briefcase',
 };
+
+function ExpiryBadge({ value }: { value: string }) {
+  const state = expiryState(value);
+  if (state !== 'expired' && state !== 'soon') return null;
+  return <span className={`expiry-badge ${state}`}>{t(state === 'expired' ? 'card.expired' : 'card.expiresSoon')}</span>;
+}
 
 export function ItemDetails({ item, loadSecret, onEvent, onBack, onCopy, onEdit, onDelete, onMove, favorite, onFavorite, onTag, where, onOpenFolder, notice, onRotationOk, pending, onCancelPending }: Props) {
   const [secret, setSecret] = useState<ItemSecret | null>(null);
@@ -102,7 +114,7 @@ export function ItemDetails({ item, loadSecret, onEvent, onBack, onCopy, onEdit,
         <button className="icon-btn back-btn" onClick={onBack} aria-label={t('common.back')}>
           <Icon name="back" />
         </button>
-        <SiteIcon name={item.meta.name} url={itemUrl(item.meta)} size="lg" />
+        <EntryIcon meta={item.meta} size="lg" />
         <div className="detail-title">
           <h2>{item.meta.name}</h2>
           <span>{where ? `${typeLabel(item.meta.type)} · ${where}` : typeLabel(item.meta.type)}</span>
@@ -174,6 +186,16 @@ export function ItemDetails({ item, loadSecret, onEvent, onBack, onCopy, onEdit,
           </div>
         )}
 
+        {item.meta.type === 'card' && (
+          <CardVisual
+            data={{ ...cardFromMeta(item.meta), number: shown.has('cardNumber') ? (secret?.fields.cardNumber ?? null) : null }}
+            revealed={shown.has('cardNumber')}
+            onToggle={
+              secretFields.some((f) => f.key === 'cardNumber') ? () => toggle(secretFields.find((f) => f.key === 'cardNumber')!) : undefined
+            }
+          />
+        )}
+
         {(publicFields.length > 0 || secretFields.length > 0) && (
           <div className="group">
             {publicFields.map((f) => {
@@ -197,6 +219,7 @@ export function ItemDetails({ item, loadSecret, onEvent, onBack, onCopy, onEdit,
                   ) : (
                     <span className="value">{v}</span>
                   )}
+                  {f.kind === 'expiry' && <ExpiryBadge value={v} />}
                   <RowAction icon="copy" label={t('common.copy')} onClick={() => copyPublic(f, v)} />
                 </Row>
               );
@@ -232,7 +255,7 @@ export function ItemDetails({ item, loadSecret, onEvent, onBack, onCopy, onEdit,
                   onClick={() => copySecret(f)}
                 >
                   <span className={`value mono${f.kind === 'textarea' && isShown ? ' pre' : ''}${isShown && v ? '' : ' masked'}`}>
-                    {isShown && v ? v : '•'.repeat(12)}
+                    {isShown && v ? (f.kind === 'cardNumber' ? formatCardNumber(v) : v) : f.kind === 'code' ? '•'.repeat(4) : f.kind === 'cardNumber' && item.meta.card ? `•••• ${item.meta.card.last4}` : '•'.repeat(12)}
                   </span>
                   {f.kind === 'password' && <StrengthBadge level={v ? passwordStrength(v) : item.meta.strength?.[f.key]} />}
                   <RowAction icon={isShown ? 'eyeOff' : 'eye'} label={isShown ? t('common.hide') : t('common.show')} onClick={() => toggle(f)} />

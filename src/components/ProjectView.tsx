@@ -1,4 +1,4 @@
-import { itemSubtitle, itemUrl } from '../core/index.js';
+import { itemSubtitle } from '../core/index.js';
 import { useEffect, useMemo, useState } from 'react';
 import { api, errorMessage } from '../api';
 import type { Session } from '../session';
@@ -10,7 +10,7 @@ import { Dialog } from './Dialog';
 import { ItemDetails } from './ItemDetails';
 import { ItemEditor, type EditorValue } from './ItemEditor';
 import { RequestsDialog } from './RequestsDialog';
-import { SiteIcon } from './SiteIcon';
+import { EntryIcon } from './CardVisual';
 import { fmtDateTime, t, typeLabel } from '../i18n';
 import { Select } from './Select';
 
@@ -253,7 +253,7 @@ export function ProjectView({
               }}
               onDragEnd={onItemDragEnd}
             >
-              <SiteIcon name={i.meta.name} url={itemUrl(i.meta)} />
+              <EntryIcon meta={i.meta} />
               <span className="item-text">
                 <span className="item-name">{i.meta.name}</span>
                 <span className="item-sub">{itemSubtitle(i.meta) || typeLabel(i.meta.type)}</span>

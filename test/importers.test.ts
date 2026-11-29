@@ -71,7 +71,7 @@ Work,1,login,GitHub,my note,"pin: 1234",0,https://github.com,max,s3cret,otpauth:
       folders: [{ id: 'f1', name: 'Clients' }],
       items: [
         { type: 1, name: 'Hetzner', folderId: 'f1', notes: null, login: { username: 'admin', password: 'pw', totp: null, uris: [{ uri: 'https://hetzner.com' }, { uri: 'https://robot.hetzner.com' }] }, fields: [{ name: 'customer', value: 'K123' }] },
-        { type: 3, name: 'Visa', card: { cardholderName: 'Max', number: '4111', code: '123' } },
+        { type: 3, name: 'Visa', card: { cardholderName: 'Max', number: '4111111111111111', code: '123', expMonth: '7', expYear: '2029' } },
         { type: 5, name: 'Server key', sshKey: { privateKey: '-----BEGIN KEY-----', publicKey: 'ssh-ed25519 AAA' } },
       ],
     };
@@ -80,8 +80,11 @@ Work,1,login,GitHub,my note,"pin: 1234",0,https://github.com,max,s3cret,otpauth:
     expect(r.items[0]).toMatchObject({ type: 'login', name: 'Hetzner', folder: 'Clients', fields: { url: 'https://hetzner.com', username: 'admin', password: 'pw' } });
     expect(r.items[0]!.notes).toContain('robot.hetzner.com');
     expect(r.items[0]!.notes).toContain('customer: K123');
-    expect(r.items[1]).toMatchObject({ type: 'note', name: 'Visa' });
-    expect(r.items[1]!.notes).toContain('number: 4111');
+    expect(r.items[1]).toMatchObject({
+      type: 'card',
+      name: 'Visa',
+      fields: { cardholder: 'Max', cardNumber: '4111 1111 1111 1111', cvv: '123', expiry: '07/29' },
+    });
     expect(r.items[2]).toMatchObject({ type: 'ssh', fields: { privateKey: '-----BEGIN KEY-----' } });
     await expect(importFile('e.json', enc.encode(JSON.stringify({ encrypted: true, data: 'x' })))).rejects.toMatchObject({ code: 'encrypted_export' });
   });

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { aad, decryptJSON, itemUrl, type ItemMeta } from '../core/index.js';
+import { aad, decryptJSON, type ItemMeta } from '../core/index.js';
 import { api, errorMessage } from '../api';
 import { fmtDateTime, t, tp, typeLabel } from '../i18n';
 import type { Session } from '../session';
@@ -8,6 +8,7 @@ import { confirmAction } from './Confirm';
 import { Icon } from './Icon';
 import { Row } from './ItemDetails';
 import { SiteIcon } from './SiteIcon';
+import { EntryIcon } from './CardVisual';
 
 interface Entry {
   kind: 'folder' | 'item';
@@ -118,7 +119,7 @@ export function TrashView({
         <Icon name="folder" size={size ? 24 : 16} />
       </span>
     ) : (
-      <SiteIcon name={e.name} url={e.meta ? itemUrl(e.meta) : ''} size={size} />
+      e.meta ? <EntryIcon meta={e.meta} size={size} /> : <SiteIcon name={e.name} url="" size={size} />
     );
 
   return (

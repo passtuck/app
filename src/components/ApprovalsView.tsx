@@ -1,4 +1,4 @@
-import { aad, decryptJSON, itemUrl, TEMPLATES, type FieldDef, type ItemMeta, type ItemSecret } from '../core/index.js';
+import { aad, decryptJSON, TEMPLATES, type FieldDef, type ItemMeta, type ItemSecret } from '../core/index.js';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { api, errorMessage, type ChangeKind, type ChangeRow } from '../api';
 import { fieldLabel, fmtDateTime, t, tp, typeLabel, type Key } from '../i18n';
@@ -8,7 +8,7 @@ import { folderPath } from './CollectionView';
 import { confirmAction } from './Confirm';
 import { Icon, type IconName } from './Icon';
 import { Row } from './ItemDetails';
-import { SiteIcon } from './SiteIcon';
+import { EntryIcon } from './CardVisual';
 
 const KIND_ICON: Record<ChangeKind, IconName> = {
   'item.create': 'plus',
@@ -145,7 +145,7 @@ export function ApprovalsView({
         <Icon name={e.c.kind === 'item.import' ? 'upload' : 'folder'} size={16} />
       </span>
     ) : (
-      <SiteIcon name={e.name} url={itemUrl(e.after ?? e.before ?? { type: 'login', name: e.name, fields: {} })} />
+      <EntryIcon meta={e.after ?? e.before ?? { type: 'login', name: e.name, fields: {} }} />
     );
 
   return (
