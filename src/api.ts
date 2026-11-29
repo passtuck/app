@@ -99,6 +99,12 @@ export interface OrgInfo {
   avatarVersion: number | null;
   requireApproval: boolean;
   pendingApprovals: number;
+  description?: string;
+  website?: string;
+  contactEmail?: string;
+  createdAt?: string;
+  ownerEmail?: string | null;
+  memberCount?: number;
 }
 
 export interface TreeData {
@@ -328,7 +334,7 @@ export const api = {
 
   orgs: (token: T) => request<OrgInfo[]>('GET', '/api/orgs', { token }),
   createOrg: (token: T, body: { id: string; name: string; orgKey: string }) => request('POST', '/api/orgs', { token, body }),
-  updateOrg: (token: T, orgId: string, body: { name?: string; require2fa?: boolean; requireApproval?: boolean }) =>
+  updateOrg: (token: T, orgId: string, body: { name?: string; require2fa?: boolean; requireApproval?: boolean; description?: string; website?: string; contactEmail?: string }) =>
     request('PATCH', `/api/orgs/${orgId}`, { token, body }),
   members: (token: T, orgId: string) => request<MemberInfo[]>('GET', `/api/orgs/${orgId}/members`, { token }),
   keyTasks: (token: T, orgId: string) =>

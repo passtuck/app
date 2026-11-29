@@ -2,7 +2,7 @@ import { changeMasterPassword, deriveLogin, fingerprint } from '../core/index.js
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { api, errorMessage, UserError } from '../api';
 import { APP_NAME, APP_VERSION, MIN_MASTER_PASSWORD } from '../config';
-import { getLocale, isLocale, LOCALES, setLocale, t, tp, useLocale } from '../i18n';
+import { fmtDate, getLocale, isLocale, LOCALES, setLocale, t, tp, useLocale } from '../i18n';
 import type { Session } from '../session';
 import { setThemePref, useThemePref, type ThemePref } from '../theme';
 import { can, canIn, type OrgState } from '../workspace';
@@ -861,26 +861,50 @@ function TeamLogoEditor({ session, state, onChanged }: { session: Session; state
   );
 }
 
+type TeamProfile = { name: string; description: string; website: string; contactEmail: string };
+
 export function TeamSection({ session, state, onOrgChanged, heading = true }: { session: Session; state: OrgState; onOrgChanged: () => void; heading?: boolean }) {
-  const [orgName, setOrgName] = useState(state.org.name);
-  const [flags, setFlags] = useState({ require2fa: state.org.require2fa, requireApproval: state.org.requireApproval });
+  const org = state.org;
+  const saved: TeamProfile = { name: org.name, description: org.description ?? '', website: org.website ?? '', contactEmail: org.contactEmail ?? '' };
+  const [form, setForm] = useState<TeamProfile>(saved);
+  const [flags, setFlags] = useState({ require2fa: org.require2fa, requireApproval: org.requireApproval });
   const { busy, run, status } = useAction();
 
   useEffect(() => {
-    setFlags({ require2fa: state.org.require2fa, requireApproval: state.org.requireApproval });
-  }, [state.org.require2fa, state.org.requireApproval]);
+    setFlags({ require2fa: org.require2fa, requireApproval: org.requireApproval });
+  }, [org.require2fa, org.requireApproval]);
 
-  const save = (patch: { name?: string; require2fa?: boolean; requireApproval?: boolean }) =>
+  const save = (patch: Partial<TeamProfile> & { require2fa?: boolean; requireApproval?: boolean }) =>
     run(async () => {
-      await api.updateOrg(session.token, state.org.id, patch);
+      await api.updateOrg(session.token, org.id, patch);
       onOrgChanged();
       return t('set.saved');
     });
 
-  const dirty = orgName.trim() !== '' && orgName.trim() !== state.org.name;
-  const saveName = () => {
-    if (dirty && !busy) save({ name: orgName.trim() });
+  const commit = (key: keyof TeamProfile) => {
+    const value = form[key].trim();
+    if (value === saved[key] || busy) return;
+    if (key === 'name' && !value) return setForm((f) => ({ ...f, name: saved.name }));
+    if (key === 'website' && value && !/^https?:\/\/\S+$/i.test(value)) {
+      const fixed = /^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(value) ? `https://${value}` : null;
+      if (!fixed) return run(async () => {
+        throw new UserError(t('team.badWebsite'));
+      });
+      setForm((f) => ({ ...f, website: fixed }));
+      return save({ website: fixed });
+    }
+    save({ [key]: value });
   };
+
+  const field = (key: keyof TeamProfile) => ({
+    value: form[key],
+    onChange: (e: { target: { value: string } }) => setForm((f) => ({ ...f, [key]: e.target.value })),
+    onBlur: () => commit(key),
+    onKeyDown: (e: { key: string; currentTarget: HTMLElement }) => {
+      if (e.key === 'Enter' && e.currentTarget.tagName === 'INPUT') e.currentTarget.blur();
+    },
+    disabled: busy,
+  });
 
   const toggle = (key: 'require2fa' | 'requireApproval', value: boolean) => {
     setFlags((f) => ({ ...f, [key]: value }));
@@ -892,31 +916,55 @@ export function TeamSection({ session, state, onOrgChanged, heading = true }: { 
   return (
     <>
       {heading && <Heading>{t('set.nav.team')}</Heading>}
-      <div className="gh-profile team-identity">
-        <form
-          className="gh-fields narrow"
-          onSubmit={(e) => {
-            e.preventDefault();
-            saveName();
-          }}
-        >
+      <div className="team-profile">
+        <div className="team-profile-main gh-fields">
           <div className="gh-field">
             <label htmlFor="org-name" className="gh-label">
               {t('set.teamName')}
             </label>
-            <div className="name-row">
-              <input id="org-name" value={orgName} onChange={(e) => setOrgName(e.target.value)} onBlur={saveName} maxLength={100} />
-              {dirty && (
-                <button className="pill primary" type="submit" disabled={busy}>
-                  {t('common.save')}
-                </button>
-              )}
-            </div>
-            <p className="gh-note">{t('set.teamNameHint')}</p>
+            <input id="org-name" maxLength={100} {...field('name')} />
           </div>
+          <div className="gh-field">
+            <label htmlFor="org-desc" className="gh-label">
+              {t('team.description')}
+            </label>
+            <textarea id="org-desc" rows={3} maxLength={300} placeholder={t('team.descriptionPh')} {...field('description')} />
+            <p className="gh-note team-count">{form.description.length}/300</p>
+          </div>
+          <div className="team-profile-pair">
+            <div className="gh-field">
+              <label htmlFor="org-site" className="gh-label">
+                {t('team.website')}
+              </label>
+              <input id="org-site" type="url" inputMode="url" placeholder="https://studio.com" maxLength={200} {...field('website')} />
+            </div>
+            <div className="gh-field">
+              <label htmlFor="org-mail" className="gh-label">
+                {t('team.contactEmail')}
+              </label>
+              <input id="org-mail" type="email" placeholder="hello@studio.com" maxLength={254} {...field('contactEmail')} />
+            </div>
+          </div>
+          <p className="gh-note">{t('team.autosave')}</p>
           {status}
-        </form>
-        <TeamLogoEditor session={session} state={state} onChanged={onOrgChanged} />
+        </div>
+        <aside className="team-profile-side">
+          <TeamLogoEditor session={session} state={state} onChanged={onOrgChanged} />
+          <dl className="team-facts">
+            <div>
+              <dt>{t('team.owner')}</dt>
+              <dd title={org.ownerEmail ?? ''}>{org.ownerEmail ?? '—'}</dd>
+            </div>
+            <div>
+              <dt>{t('team.created')}</dt>
+              <dd>{org.createdAt ? fmtDate(org.createdAt) : '—'}</dd>
+            </div>
+            <div>
+              <dt>{t('team.membersShort')}</dt>
+              <dd>{org.memberCount ?? '—'}</dd>
+            </div>
+          </dl>
+        </aside>
       </div>
       <Sub>{t('set.security')}</Sub>
       <div className="setting-cards">

@@ -4380,3 +4380,74 @@ button.setting-card.on {
     padding-inline: 1rem;
   }
 }
+.team-profile {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 220px;
+  gap: clamp(1.5rem, 4cqi, 3rem);
+  align-items: start;
+}
+.team-profile-main {
+  max-width: none;
+}
+.team-profile-main textarea {
+  min-height: 84px;
+  resize: vertical;
+}
+.team-count {
+  justify-self: end;
+  margin-top: -0.2rem;
+  font-variant-numeric: tabular-nums;
+}
+.team-profile-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
+  gap: 1.1rem;
+}
+.team-profile-side {
+  justify-self: end;
+  width: 100%;
+  display: grid;
+  gap: 1rem;
+}
+.team-profile-side .team-logo {
+  justify-items: start;
+}
+.team-facts {
+  display: grid;
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+}
+.team-facts > div {
+  display: grid;
+  gap: 0.1rem;
+  padding: 0.55rem 0.8rem;
+  min-width: 0;
+}
+.team-facts > div + div {
+  border-top: 1px solid var(--line);
+}
+.team-facts dt {
+  color: var(--text-3);
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+.team-facts dd {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.88rem;
+}
+@container ghc (max-width: 560px) {
+  .team-profile {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .team-profile-side {
+    order: -1;
+    justify-self: stretch;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+  }
+}
