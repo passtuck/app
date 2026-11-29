@@ -835,6 +835,7 @@ export const uk = {
   'ses.othersDone_many': "Завершено {count} сеансів",
   'ses.othersDone_other': "Завершено {count} сеансу",
   'ses.desktopApp': "Застосунок Passtuck",
+  'ses.web': "Веб-версія",
   'ses.extension': "Розширення браузера",
   'ext.title': "Підключити розширення браузера",
   'ext.text': "Розширення Passtuck у цьому браузері просить доступ до сховища {email}. Воно зможе показувати ваші записи й заповнювати паролі на сайтах.",

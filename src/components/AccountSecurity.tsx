@@ -210,7 +210,7 @@ export function BackupCodesBlock({ session }: { session: Session }) {
   );
 }
 
-export function describeAgent(ua: string | null): { name: string; icon: IconName } {
+export function describeAgent(ua: string | null, kind?: SessionInfo['kind']): { name: string; icon: IconName } {
   const s = ua ?? '';
   const mobile = /Android|iPhone|iPad|Mobile/i.test(s);
   const os = /Windows/i.test(s)
@@ -224,9 +224,8 @@ export function describeAgent(ua: string | null): { name: string; icon: IconName
           : /Linux/i.test(s)
             ? 'Linux'
             : '';
-  const app = /Electron|Passtuck/i.test(s)
-    ? t('ses.desktopApp')
-    : /Edg\//.test(s)
+  const desktop = /Electron|Passtuck/i.test(s);
+  const browser = /Edg\//.test(s)
       ? 'Edge'
       : /OPR\//.test(s)
         ? 'Opera'
@@ -237,7 +236,9 @@ export function describeAgent(ua: string | null): { name: string; icon: IconName
             : /Safari\//.test(s)
               ? 'Safari'
               : t('ses.unknown');
-  return { name: os ? `${app} · ${os}` : app, icon: mobile ? 'phone' : 'monitor' };
+  if (desktop) return { name: [t('ses.desktopApp'), os].filter(Boolean).join(' · '), icon: 'monitor' };
+  const client = kind === 'extension' ? t('ses.extension') : t('ses.web');
+  return { name: [client, browser, os].filter(Boolean).join(' · '), icon: kind === 'extension' ? 'link' : mobile ? 'phone' : 'globe' };
 }
 
 export function SessionsBlock({ session }: { session: Session }) {
@@ -296,7 +297,7 @@ export function SessionsBlock({ session }: { session: Session }) {
       <div className="ses-list">
         {list === null && <p className="note">{t('common.loading')}</p>}
         {list?.map((s) => {
-          const agent = describeAgent(s.userAgent);
+          const agent = describeAgent(s.userAgent, s.kind);
           return (
             <div key={s.id} className={`ses-row${s.current ? ' current' : ''}`}>
               <span className="unlock-icon">
@@ -304,7 +305,7 @@ export function SessionsBlock({ session }: { session: Session }) {
               </span>
               <span className="ses-text">
                 <span className="ses-title">
-                  {s.kind === 'extension' ? `${t('ses.extension')} · ${agent.name}` : agent.name}
+                  {agent.name}
                   {s.current && <span className="gh-pill on">{t('ses.current')}</span>}
                 </span>
                 <span className="gh-note">

@@ -837,6 +837,7 @@ export const en: Dict = {
   'ses.othersDone_many': "{count} sessions ended",
   'ses.othersDone_other': "{count} sessions ended",
   'ses.desktopApp': "Passtuck app",
+  'ses.web': "Web app",
   'ses.extension': "Browser extension",
   'ext.title': "Connect the browser extension",
   'ext.text': "The Passtuck extension in this browser is asking for access to the vault of {email}. It will be able to show your items and fill passwords on websites.",
