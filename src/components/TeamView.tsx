@@ -41,7 +41,7 @@ interface Props {
 
 export function TeamView({ session, state, onFlash, onChanged, onBack, onOrgChanged, version }: Props) {
   const canSettings = can(state.org, 'team.settings');
-  const [tab, setTab] = useState<'settings' | 'members' | 'roles'>('members');
+  const [tab, setTab] = useState<'settings' | 'members' | 'roles'>(canSettings ? 'settings' : 'members');
   const [members, setMembers] = useState<MemberInfo[]>([]);
   const [roles, setRoles] = useState<RoleInfo[]>([]);
   const [invites, setInvites] = useState<Awaited<ReturnType<typeof api.invites>>>([]);
