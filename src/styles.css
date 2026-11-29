@@ -4368,3 +4368,15 @@ button.setting-card.on {
   width: 15px;
   height: 15px;
 }
+.tabs button:focus-visible {
+  outline-width: 1.5px;
+  outline-offset: -3px;
+}
+.page.team-page {
+  padding-inline: max(1.75rem, (100% - 1040px) / 2 + 1.75rem);
+}
+@media (max-width: 720px) {
+  .page.team-page {
+    padding-inline: 1rem;
+  }
+}

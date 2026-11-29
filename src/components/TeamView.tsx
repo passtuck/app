@@ -132,7 +132,7 @@ export function TeamView({ session, state, onFlash, onChanged, onBack, onOrgChan
   const removed = members.filter((m) => m.status === 'removed');
 
   return (
-    <div className="page">
+    <div className="page team-page">
       <header className="page-head">
         <button className="icon-btn back-btn" onClick={onBack} aria-label={t('common.back')}>
           <Icon name="back" />
