@@ -1,5 +1,6 @@
 import type { ItemType, KdfParams } from './core/index.js';
 import { t, type Key } from './i18n';
+import { cached } from './offline';
 
 declare global {
   interface Window {
@@ -339,7 +340,7 @@ export const api = {
       `/api/orgs/${orgId}/vault-dump`,
       { token, body: { purpose } },
     ),
-  favorites: (token: T, orgId: string) => request<string[]>('GET', `/api/orgs/${orgId}/favorites`, { token }),
+  favorites: (token: T, orgId: string) => cached(`favorites:${orgId}`, () => request<string[]>('GET', `/api/orgs/${orgId}/favorites`, { token })),
   setFavorite: (token: T, itemId: string, on: boolean) => request<{ ok: true }>('PUT', `/api/items/${itemId}/favorite`, { token, body: { on } }),
   async breachRange(token: T, prefix: string): Promise<string> {
     let res: Response;
@@ -356,7 +357,7 @@ export const api = {
   disable2fa: (token: T, authHash: string, code: string) =>
     request<{ ok: true }>('POST', '/api/2fa/disable', { token, body: { authHash, code } }),
 
-  orgs: (token: T) => request<OrgInfo[]>('GET', '/api/orgs', { token }),
+  orgs: (token: T) => cached('orgs', () => request<OrgInfo[]>('GET', '/api/orgs', { token })),
   createOrg: (token: T, body: { id: string; name: string; orgKey: string }) => request('POST', '/api/orgs', { token, body }),
   updateOrg: (token: T, orgId: string, body: { name?: string; require2fa?: boolean; requireApproval?: boolean; description?: string; website?: string; contactEmail?: string }) =>
     request('PATCH', `/api/orgs/${orgId}`, { token, body }),
@@ -422,7 +423,7 @@ export const api = {
     return request<LogEntry[]>('GET', `/api/orgs/${orgId}/log?${params}`, { token });
   },
 
-  tree: (token: T, orgId: string) => request<TreeData>('GET', `/api/orgs/${orgId}/tree`, { token }),
+  tree: (token: T, orgId: string) => cached(`tree:${orgId}`, () => request<TreeData>('GET', `/api/orgs/${orgId}/tree`, { token })),
   createClient: (token: T, orgId: string, body: { id: string; data: string }) =>
     request('POST', `/api/orgs/${orgId}/clients`, { token, body }),
   updateClient: (token: T, id: string, data: string) => request('PUT', `/api/clients/${id}`, { token, body: { data } }),
@@ -450,7 +451,7 @@ export const api = {
   purgeItem: (token: T, id: string, label?: string) => request('DELETE', `/api/items/${id}/purge`, { token, body: { label } }),
   restoreProject: (token: T, id: string) => request('POST', `/api/projects/${id}/restore`, { token, body: {} }),
   purgeProject: (token: T, id: string, label?: string) => request('DELETE', `/api/projects/${id}/purge`, { token, body: { label } }),
-  items: (token: T, projectId: string) => request<ItemRow[]>('GET', `/api/projects/${projectId}/items`, { token }),
+  items: (token: T, projectId: string) => cached(`items:${projectId}`, () => request<ItemRow[]>('GET', `/api/projects/${projectId}/items`, { token })),
   createItem: (token: T, projectId: string, body: { id: string; meta: string; secret: string }) =>
     request<{ ok: true; pending?: boolean; changeId?: string }>('POST', `/api/projects/${projectId}/items`, { token, body }),
   moveItem: (token: T, id: string, body: { projectId: string; meta: string; secret: string }) =>
@@ -460,7 +461,7 @@ export const api = {
   rotationOk: (token: T, id: string) => request<{ ok: true }>('POST', `/api/items/${id}/rotation-ok`, { token, body: {} }),
   deleteItem: (token: T, id: string, label?: string) => request<{ ok: true; pending?: boolean; changeId?: string }>('DELETE', `/api/items/${id}`, { token, body: { label } }),
   revealSecret: (token: T, id: string, purpose: RevealPurpose) =>
-    request<{ secret: string }>('GET', `/api/items/${id}/secret?${new URLSearchParams(purpose)}`, { token }),
+    cached(`secret:${id}`, () => request<{ secret: string }>('GET', `/api/items/${id}/secret?${new URLSearchParams(purpose)}`, { token })),
   itemEvent: (token: T, id: string, body: { action: 'copy' | 'open'; field: string }) =>
     request<{ ok: true }>('POST', `/api/items/${id}/events`, { token, body }),
 
