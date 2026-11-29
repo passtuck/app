@@ -33,7 +33,7 @@ function detect(): Locale {
 
 let current: Locale = detect();
 const listeners = new Set<() => void>();
-document.documentElement.lang = current;
+if (typeof document !== 'undefined') document.documentElement.lang = current;
 
 export function getLocale(): Locale {
   return current;
