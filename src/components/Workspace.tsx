@@ -51,6 +51,7 @@ import { Select } from './Select';
 type View =
   | { kind: 'home' }
   | { kind: 'project'; id: string; itemId?: string | null }
+  | { kind: 'group'; id: string }
   | { kind: 'team' }
   | { kind: 'log' }
   | { kind: 'settings'; section?: SettingsSection }
@@ -98,7 +99,7 @@ export function Workspace({ session, invite, onInviteHandled, onLock, onPassword
   const [orgId, setOrgId] = useState<string | null>(null);
   const [state, setState] = useState<OrgState | null>(null);
   const [view, setView] = useState<View>({ kind: 'home' });
-  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+  const [openGroups, setOpenGroups] = useState<Set<string>>(new Set());
   const [editor, setEditor] = useState<Editor | null>(null);
   const [showIcons, setShowIcons] = useState(getShowIcons);
   const [avatarVersion, setAvatarVersion] = useState<number | null>(null);
@@ -374,11 +375,6 @@ export function Workspace({ session, invite, onInviteHandled, onLock, onPassword
     if (!state || !p || p.clientId === groupId) return;
     try {
       await updateProject(session, state, id, p.name, groupId);
-      if (groupId) setCollapsed((prev) => {
-        const next = new Set(prev);
-        next.delete(groupId);
-        return next;
-      });
       await reloadState();
       const group = state.clients.find((c) => c.id === groupId);
       flash(group ? t('ws.movedTo', { name: p.name, group: group.name }) : t('ws.movedOut', { name: p.name }));
@@ -598,6 +594,8 @@ export function Workspace({ session, invite, onInviteHandled, onLock, onPassword
         />
       );
     if (view.kind === 'favorites') return <FavoritesView {...collectionProps} version={itemsVersion + syncVersion} />;
+    const group = view.kind === 'group' ? state.clients.find((c) => c.id === view.id) : undefined;
+    if (group) return <GroupView key={group.id} {...collectionProps} group={group} version={itemsVersion + syncVersion} />;
     if (view.kind === 'search')
       return (
         <SearchView
@@ -844,7 +842,7 @@ export function Workspace({ session, invite, onInviteHandled, onLock, onPassword
                         <Icon name="group" size={16} />
                       </button>
                       <button className="icon-btn" title={t('ws.newFolder')} onClick={() => setEditor({ kind: 'folder', name: '', groupId: null })}>
-                        <Icon name="plus" size={16} />
+                        <Icon name="folder" size={16} />
                       </button>
                     </span>
                   )}
@@ -862,22 +860,29 @@ export function Workspace({ session, invite, onInviteHandled, onLock, onPassword
 
                 {state.clients.map((c) => {
                   const folders = state.projects.filter((p) => p.clientId === c.id);
-                  const open = !collapsed.has(c.id);
+                  const open = openGroups.has(c.id);
                   return (
                     <div key={c.id} className={`tree-client${dropTarget === c.id ? ' drop-target' : ''}`} {...dropProps(c.id)}>
                       <div className="tree-row">
                         <button
-                          className={`tree-toggle${open ? ' open' : ''}`}
+                          className={`tree-caret${open ? ' open' : ''}`}
                           onClick={() => {
-                            const next = new Set(collapsed);
-                            if (open) next.add(c.id);
-                            else next.delete(c.id);
-                            setCollapsed(next);
+                            const next = new Set(openGroups);
+                            if (open) next.delete(c.id);
+                            else next.add(c.id);
+                            setOpenGroups(next);
                           }}
+                          aria-expanded={open}
+                          aria-label={open ? t('ws.collapse') : t('ws.expand')}
                         >
-                          <Icon name="chevron" size={14} />
+                          <Icon name="chevron" size={13} />
+                        </button>
+                        <button
+                          className={`tree-project tree-group${view.kind === 'group' && view.id === c.id ? ' active' : ''}`}
+                          onClick={() => setView({ kind: 'group', id: c.id })}
+                        >
                           <Icon name="group" size={15} />
-                          <span>{c.name}</span>
+                          <span className="tree-label">{c.name}</span>
                           {c.restricted && (
                             <span className="tree-lock" title={t('access.selected')}>
                               <Icon name="lock" size={12} />
@@ -899,7 +904,7 @@ export function Workspace({ session, invite, onInviteHandled, onLock, onPassword
                         )}
                         {(canCreateFolders || canIn(c, 'manage')) && (
                           <button className="icon-btn tree-action" title={t('ws.newFolderInGroup')} onClick={() => setEditor({ kind: 'folder', name: '', groupId: c.id })}>
-                            <Icon name="plus" size={14} />
+                            <Icon name="folder" size={14} />
                           </button>
                         )}
                       </div>
@@ -1018,6 +1023,23 @@ function FavoritesView(props: CollectionProps) {
       entries={entries}
       emptyTitle={t('fav.empty')}
       emptyText={t('fav.emptyText')}
+    />
+  );
+}
+
+function GroupView({ group, ...props }: CollectionProps & { group: { id: string; name: string } }) {
+  const all = useAllItems(props.session, props.state, props.version);
+  const folders = props.state.projects.filter((p) => p.clientId === group.id).length;
+  const entries = all ? all.filter((e) => e.project.clientId === group.id) : null;
+  return (
+    <CollectionView
+      {...props}
+      title={group.name}
+      subtitle={t('ws.groupFolders', { count: folders })}
+      icon="group"
+      entries={entries}
+      emptyTitle={t('ws.groupNoItems')}
+      emptyText={t('ws.groupNoItemsText')}
     />
   );
 }

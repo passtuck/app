@@ -804,6 +804,14 @@ img.org-logo {
 .tree-project.active .icon {
   color: var(--accent-text);
 }
+.tree-group {
+  color: var(--text-2);
+  font-weight: 600;
+  font-size: 0.82rem;
+}
+.tree-group .icon {
+  color: var(--text-2);
+}
 .tree-project.locked {
   opacity: 0.55;
 }
