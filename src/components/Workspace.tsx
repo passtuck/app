@@ -683,7 +683,7 @@ export function Workspace({ session, invite, onInviteHandled, onLock, onPassword
             <span className="tree-caret" />
           )}
           <button
-            className={`tree-project${view.kind === 'project' && view.id === p.id && !activeItem ? ' active' : ''}${p.key ? '' : ' locked'}`}
+            className={`tree-project${view.kind === 'project' && view.id === p.id && !(open && activeItem) ? ' active' : ''}${p.key ? '' : ' locked'}`}
             onClick={() => setView({ kind: 'project', id: p.id })}
             draggable={canIn(p, 'manage')}
             onDragStart={(e) => {
