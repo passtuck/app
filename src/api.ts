@@ -62,7 +62,11 @@ export interface GrantInfo {
   inherited: boolean;
 }
 
-export const apiBase = (): string => window.desktop?.apiBase ?? '';
+let apiBaseOverride: string | null = null;
+export const setApiBase = (url: string | null) => {
+  apiBaseOverride = url;
+};
+export const apiBase = (): string => apiBaseOverride ?? window.desktop?.apiBase ?? '';
 export const publicBase = (): string => window.desktop?.apiBase ?? location.origin;
 
 async function request<T>(method: string, path: string, opts: { body?: unknown; token?: string } = {}): Promise<T> {
