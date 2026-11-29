@@ -347,11 +347,6 @@ export function Workspace({ session, invite, onInviteHandled, onLock, onPassword
     }
   }
 
-  const activeFolder = view.kind === 'project' ? view.id : null;
-  useEffect(() => {
-    if (!activeFolder) return;
-    setOpenFolders((prev) => (prev.has(activeFolder) ? prev : new Set(prev).add(activeFolder)));
-  }, [activeFolder]);
 
   function toggleFolder(p: ProjectNode) {
     const open = openFolders.has(p.id);
