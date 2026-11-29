@@ -24,6 +24,10 @@ export async function generateUserKeys(userKey: CryptoKey): Promise<UserKeys> {
   }
 }
 
+export async function exportPrivateKeyPkcs8(userKey: CryptoKey, protectedPrivateKey: string): Promise<Uint8Array> {
+  return decryptBytes(userKey, protectedPrivateKey, AAD_PRIVATE_KEY);
+}
+
 export async function unlockPrivateKey(userKey: CryptoKey, protectedPrivateKey: string): Promise<CryptoKey> {
   const pkcs8 = await decryptBytes(userKey, protectedPrivateKey, AAD_PRIVATE_KEY);
   try {

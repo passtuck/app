@@ -222,7 +222,7 @@ export type RevealPurpose =
 
 export interface SessionInfo {
   id: string;
-  kind: 'password' | 'unlock';
+  kind: 'password' | 'unlock' | 'extension';
   ip: string | null;
   userAgent: string | null;
   createdAt: string;
@@ -320,6 +320,18 @@ export const api = {
   revokeSession: (token: T, id: string) => request<{ ok: true }>('DELETE', `/api/sessions/${id}`, { token }),
   revokeOtherSessions: (token: T, keepDevice?: string) =>
     request<{ ok: true; count: number }>('POST', '/api/sessions/revoke-others', { token, body: { keepDevice } }),
+  extensionSession: (token: T) =>
+    request<{
+      token: string;
+      userId: string;
+      email: string;
+      salt: string;
+      kdf: KdfParams;
+      protectedKey: string;
+      publicKey: string;
+      protectedPrivateKey: string;
+      locale: string | null;
+    }>('POST', '/api/sessions/extension', { token, body: {} }),
   logout: (token: T) => request<{ ok: true }>('POST', '/api/auth/logout', { token, body: {} }),
   vaultDump: (token: T, orgId: string, purpose: 'export' | 'audit') =>
     request<{ items: { id: string; projectId: string; meta: string; secret: string; rotateAfter: string | null; createdAt: string; updatedAt: string }[] }>(

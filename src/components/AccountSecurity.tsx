@@ -304,7 +304,7 @@ export function SessionsBlock({ session }: { session: Session }) {
               </span>
               <span className="ses-text">
                 <span className="ses-title">
-                  {agent.name}
+                  {s.kind === 'extension' ? `${t('ses.extension')} · ${agent.name}` : agent.name}
                   {s.current && <span className="gh-pill on">{t('ses.current')}</span>}
                 </span>
                 <span className="gh-note">

@@ -4841,3 +4841,9 @@ button.quick-copy:hover > .icon {
     max-width: 380px;
   }
 }
+
+.ext-link-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+}

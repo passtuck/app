@@ -6,7 +6,7 @@ export interface Session {
   userId: string;
   email: string;
   token: string;
-  userKey: CryptoKey;
+  userKey?: CryptoKey;
   privateKey: CryptoKey;
   publicKey: string;
   salt: string;
