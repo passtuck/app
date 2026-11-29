@@ -336,6 +336,8 @@ export const api = {
       protectedPrivateKey: string;
       locale: string | null;
     }>('POST', '/api/sessions/extension', { token, body: {} }),
+  setSessionKey: (token: T, key: string) => request<{ ok: true }>('PUT', '/api/sessions/current/key', { token, body: { key } }),
+  sessionKey: (token: T) => request<{ key: string }>('GET', '/api/sessions/current/key', { token }),
   logout: (token: T) => request<{ ok: true }>('POST', '/api/auth/logout', { token, body: {} }),
   vaultDump: (token: T, orgId: string, purpose: 'export' | 'audit') =>
     request<{ items: { id: string; projectId: string; meta: string; secret: string; rotateAfter: string | null; createdAt: string; updatedAt: string }[] }>(

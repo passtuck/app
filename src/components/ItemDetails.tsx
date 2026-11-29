@@ -24,6 +24,7 @@ interface Props {
   where?: string;
   onOpenFolder?: () => void;
   notice?: ReactNode;
+  headExtra?: ReactNode;
   onRotationOk?: () => void;
   pending?: PendingInfo | null;
   onCancelPending?: () => void;
@@ -101,7 +102,7 @@ function ExpiryBadge({ value }: { value: string }) {
   return <span className={`expiry-badge ${state}`}>{t(state === 'expired' ? 'card.expired' : 'card.expiresSoon')}</span>;
 }
 
-export function ItemDetails({ item, loadSecret, onEvent, onBack, onCopy, onEdit, onDelete, onMove, favorite, onFavorite, onTag, where, onOpenFolder, notice, onRotationOk, pending, onCancelPending }: Props) {
+export function ItemDetails({ item, loadSecret, onEvent, onBack, onCopy, onEdit, onDelete, onMove, favorite, onFavorite, onTag, where, onOpenFolder, notice, headExtra, onRotationOk, pending, onCancelPending }: Props) {
   const [secret, setSecret] = useState<ItemSecret | null>(null);
   const [notesShown, setNotesShown] = useState(false);
   const [shown, setShown] = useState<Set<string>>(new Set());
@@ -239,6 +240,7 @@ export function ItemDetails({ item, loadSecret, onEvent, onBack, onCopy, onEdit,
           <h2>{item.meta.name}</h2>
           <span>{where ? `${typeLabel(item.meta.type)} · ${where}` : typeLabel(item.meta.type)}</span>
         </div>
+        {headExtra}
         <div className="detail-actions">
           {onFavorite && (
             <button
