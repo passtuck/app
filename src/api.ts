@@ -554,6 +554,9 @@ export function errorMessage(err: unknown): string {
   if (err instanceof ApiError) return KNOWN.has(err.code) ? t(`err.${err.code}` as Key) : t('err.generic', { status: err.status });
   if (err instanceof UserError) return err.message;
   if (err instanceof DOMException && err.name === 'OperationError') return t('err.decrypt');
+  if (err instanceof DOMException && err.name === 'NotAllowedError') return t('err.passkeyCancelled');
+  if (err instanceof DOMException && ['SecurityError', 'NotSupportedError', 'InvalidStateError'].includes(err.name))
+    return t('err.passkeyUnavailable', { reason: err.name });
   if (err instanceof Error && err.message === 'no_charset') return t('gen.noCharset');
   console.error(err);
   return t('err.unexpected');

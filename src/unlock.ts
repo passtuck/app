@@ -25,7 +25,7 @@ export const passkeySupported = (): boolean => !window.desktop && typeof window.
 async function createPasskey(session: Session) {
   const cred = (await navigator.credentials.create({
     publicKey: {
-      rp: { id: location.hostname, name: APP_NAME },
+      rp: { name: APP_NAME },
       user: { id: new TextEncoder().encode(session.userId), name: session.email, displayName: session.email },
       challenge: crypto.getRandomValues(new Uint8Array(32)),
       pubKeyCredParams: [-8, -7, -257].map((alg) => ({ type: 'public-key' as const, alg })),
@@ -45,7 +45,6 @@ async function signPasskey(rec: UnlockRecord) {
   const cred = (await navigator.credentials.get({
     publicKey: {
       challenge: fromB64u(challenge) as BufferSource,
-      rpId: location.hostname,
       allowCredentials: [{ type: 'public-key', id: fromB64u(rec.credentialId!) as BufferSource }],
       userVerification: 'required',
       timeout: 60000,

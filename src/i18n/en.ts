@@ -591,6 +591,8 @@ export const en: Dict = {
   'auth.useMaster': 'Use master password',
   'auth.otherAccountShort': 'Another account',
   'auth.unlockRevoked': 'Too many failed attempts. Sign in with your master password.',
+  'err.passkeyCancelled': 'Passkey request was cancelled or timed out.',
+  'err.passkeyUnavailable': 'Passkeys are not available here ({reason}). Open the app over https or at localhost.',
   'err.invalid_passkey': 'Passkey check failed. Try again or use your master password.',
   'err.invalid_pin': 'Wrong PIN. After 3 mistakes you will need your master password.',
   'err.unlock_revoked': 'Quick unlock is off. Sign in with your master password.',
