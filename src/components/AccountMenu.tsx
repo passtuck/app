@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { t } from '../i18n';
 import { rememberedAccounts } from '../persist';
+import type { PlanInfo } from '../api';
 import type { Session } from '../session';
 import type { AuthIntent } from './AuthView';
 import { Avatar, Icon } from './Icon';
+import { PlanRow } from './PlanBadge';
 import { UserAvatar } from './UserAvatar';
 
 export function AccountMenu({
@@ -11,11 +13,13 @@ export function AccountMenu({
   avatarVersion,
   onSwitch,
   openAccounts,
+  plan,
 }: {
   session: Session;
   avatarVersion: number | null;
   onSwitch: (intent: AuthIntent) => void;
   openAccounts: string[];
+  plan?: PlanInfo;
 }) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
@@ -39,7 +43,7 @@ export function AccountMenu({
   };
 
   return (
-    <div className="account-menu" ref={box}>
+    <div className={`account-menu${plan ? ' with-plan' : ''}`} ref={box}>
       <button
         className={`account-trigger${open ? ' open' : ''}`}
         onClick={() => setOpen(!open)}
@@ -50,6 +54,7 @@ export function AccountMenu({
         <UserAvatar userId={session.userId} email={session.email} version={avatarVersion} size={26} />
         <span className="account-email">{session.email}</span>
       </button>
+      {plan && <PlanRow plan={plan} />}
       {open && (
         <div className="org-menu account-pop" role="menu">
           <div className="select-group">{t('acc.title')}</div>

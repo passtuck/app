@@ -33,7 +33,7 @@ import { CollectionView, matchEntry, useAllItems } from './CollectionView';
 import { SecurityReport } from './SecurityReport';
 import { ApprovalsView } from './ApprovalsView';
 import { AccountMenu } from './AccountMenu';
-import { PlanRow, PlanTop } from './PlanBadge';
+import { PlanTop } from './PlanBadge';
 import type { AuthIntent } from './AuthView';
 import { confirmAction } from './Confirm';
 import { Dialog } from './Dialog';
@@ -951,7 +951,7 @@ export function Workspace({ session, invite, onInviteHandled, onLock, onPassword
                 </button>
               )}
               <div className="account-row">
-                <AccountMenu session={session} avatarVersion={avatarVersion} onSwitch={onSwitchAccount} openAccounts={openAccounts} />
+                <AccountMenu session={session} avatarVersion={avatarVersion} onSwitch={onSwitchAccount} openAccounts={openAccounts} plan={org?.plan} />
                 <button
                   className={`icon-btn${view.kind === 'settings' ? ' active' : ''}`}
                   onClick={() => setView({ kind: 'settings' })}
@@ -964,7 +964,6 @@ export function Workspace({ session, invite, onInviteHandled, onLock, onPassword
                   <Icon name="lock" />
                 </button>
               </div>
-              {org?.plan && <PlanRow plan={org.plan} />}
             </div>
           </aside>
 

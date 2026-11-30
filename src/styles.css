@@ -4859,14 +4859,26 @@ button.quick-copy:hover > .icon {
 .plan-row {
   display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
-  margin: 0.15rem 0 0 0.55rem;
-  padding: 0.15rem 0.35rem;
-  border-radius: var(--r);
+  gap: 0.3rem;
   color: var(--text-3);
-  font-size: 0.78rem;
+  font-size: 0.72rem;
   font-weight: 600;
+  line-height: 1;
   text-decoration: none;
+}
+.account-menu.with-plan .account-trigger {
+  height: 42px;
+  align-items: flex-start;
+  padding-top: 0.45rem;
+}
+.account-menu.with-plan .account-trigger .user-avatar,
+.account-menu.with-plan .account-trigger > :first-child {
+  align-self: center;
+}
+.account-menu.with-plan .plan-row {
+  position: absolute;
+  left: calc(0.15rem + 26px + 0.5rem);
+  bottom: 0.45rem;
 }
 .plan-row:hover {
   color: var(--text);
