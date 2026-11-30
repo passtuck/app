@@ -98,8 +98,6 @@ export const uk = {
   'err.invite_invalid': 'Запрошення недійсне або прострочене',
   'err.invite_email_mismatch': 'Запрошення видано на інший email',
   'plan.open': 'Відкрити тарифи',
-  'plan.freeHint': 'Тариф команди · ліміти',
-  'plan.paidHint': 'Тариф команди',
   'plan.upgrade': 'Покращити',
   'plan.logNote': 'Ваш тариф показує останні {days} днів. Старіші записи збережені й з’являться на вищому тарифі.',
   'plan.membersLimit': 'Учасників: {count} з {limit}',

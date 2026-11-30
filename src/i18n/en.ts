@@ -100,8 +100,6 @@ export const en: Dict = {
   'err.invite_invalid': 'The invite is invalid or expired',
   'err.invite_email_mismatch': 'The invite was issued to a different email',
   'plan.open': 'Open plans and pricing',
-  'plan.freeHint': 'Team plan · see limits',
-  'plan.paidHint': 'Team plan',
   'plan.upgrade': 'Upgrade',
   'plan.logNote': 'Your plan shows the last {days} days. Older entries are kept and appear again on a higher plan.',
   'plan.membersLimit': 'Members: {count} of {limit}',
