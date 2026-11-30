@@ -105,7 +105,7 @@ export const en: Dict = {
   'plan.membersLimit': 'Members: {count} of {limit}',
   'err.plan_members_limit': 'The team has reached its member limit. Existing members keep their access; upgrade the plan to add more.',
   'err.plan_requests_limit': 'The monthly limit of request links on your plan is used up. Upgrade the plan or wait for next month.',
-  'err.plan_teams_limit': 'You’re already in 3 free teams. Upgrade one of them to join or create another.',
+  'err.plan_teams_limit': 'You already own as many teams as your plan allows. Upgrade your team to create more.',
   'err.already_member': 'You’re already a member of this team',
   'err.last_owner': 'A team needs at least one owner',
   'err.request_invalid': 'The link is invalid, expired or already used',
