@@ -90,6 +90,13 @@ async function request<T>(method: string, path: string, opts: { body?: unknown; 
   return data as T;
 }
 
+export interface PlanInfo {
+  plan: 'free' | 'pro' | 'agency';
+  until: string | null;
+  limits: { members: number; logDays: number; requestsPerMonth: number; teamsPerUser: number };
+  usage: { members: number; requestsThisMonth: number };
+}
+
 export interface OrgInfo {
   id: string;
   name: string;
@@ -111,6 +118,7 @@ export interface OrgInfo {
   createdAt?: string;
   ownerEmail?: string | null;
   memberCount?: number;
+  plan?: PlanInfo;
 }
 
 export interface TreeData {
@@ -508,6 +516,9 @@ const KNOWN = new Set([
   'invite_invalid',
   'invite_email_mismatch',
   'already_member',
+  'plan_members_limit',
+  'plan_requests_limit',
+  'plan_teams_limit',
   'last_owner',
   'request_invalid',
   'cannot_revoke_admin',

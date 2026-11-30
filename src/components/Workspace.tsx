@@ -33,6 +33,7 @@ import { CollectionView, matchEntry, useAllItems } from './CollectionView';
 import { SecurityReport } from './SecurityReport';
 import { ApprovalsView } from './ApprovalsView';
 import { AccountMenu } from './AccountMenu';
+import { PlanRow, PlanTop } from './PlanBadge';
 import type { AuthIntent } from './AuthView';
 import { confirmAction } from './Confirm';
 import { Dialog } from './Dialog';
@@ -817,6 +818,7 @@ export function Workspace({ session, invite, onInviteHandled, onLock, onPassword
                   }}
                 />
                 {!query && <kbd>Ctrl K</kbd>}
+                {window.desktop && org?.plan && <PlanTop plan={org.plan} />}
               </div>
             )}
 
@@ -962,6 +964,7 @@ export function Workspace({ session, invite, onInviteHandled, onLock, onPassword
                   <Icon name="lock" />
                 </button>
               </div>
+              {org?.plan && <PlanRow plan={org.plan} />}
             </div>
           </aside>
 

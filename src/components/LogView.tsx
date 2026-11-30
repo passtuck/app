@@ -267,6 +267,7 @@ export function LogView({ session, state, onBack }: { session: Session; state: O
         <div>
           <h1>{t('ws.log')}</h1>
           <p className="note">{t('log.subtitle')}</p>
+          {state.org.plan && state.org.plan.limits.logDays > 0 && <p className="note small">{t('plan.logNote', { days: state.org.plan.limits.logDays })}</p>}
         </div>
       </header>
 

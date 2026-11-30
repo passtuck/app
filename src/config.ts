@@ -3,6 +3,10 @@ declare const __APP_COMMIT__: string;
 
 export const APP_NAME = 'Passtuck';
 
+export const SITE_URL = (import.meta.env.VITE_SITE_URL as string | undefined) ?? 'https://passtuck.com';
+
+export const PRICING_URL = `${SITE_URL}/pricing`;
+
 export const AUTO_LOCK_MS = 5 * 60_000;
 
 export const CLIPBOARD_CLEAR_MS = 30_000;
