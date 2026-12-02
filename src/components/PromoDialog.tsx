@@ -11,7 +11,7 @@ import { Icon } from './Icon';
 
 export const pricingWithPromo = (p: Promo) => `${PRICING_URL}?promo=${encodeURIComponent(p.code)}`;
 
-const PLAN_LABEL: Record<string, string> = { pro: 'Pro', agency: 'Agency' };
+const planLabel = (plan: string) => (plan === 'pro' ? t('plan.pro') : plan === 'agency' ? t('plan.agency') : '');
 
 export function PromoCard({ promo, session, onClose }: { promo: Promo; session: Session; onClose: () => void }) {
   const [copied, setCopied] = useState(false);
@@ -38,15 +38,14 @@ export function PromoCard({ promo, session, onClose }: { promo: Promo; session: 
     <div className="promo-card">
       <div className="promo-ticket">
         <span className="promo-percent">−{promo.percent}%</span>
-        <span className="promo-sub">{t('promo.off', { percent: promo.percent })}</span>
+        <span className="promo-sub">{planLabel(promo.plan) ? t('promo.forPlan', { plan: planLabel(promo.plan) }) : t('promo.forAny')}</span>
         <button type="button" className="promo-code mono" onClick={copy} title={t('promo.copy')}>
           {promo.code}
           <Icon name={copied ? 'check' : 'copy'} size={15} />
         </button>
       </div>
       <p className="note small">
-        {promo.usedAt ? t('promo.used') : t('promo.once')}
-        {!promo.usedAt && promo.plan && PLAN_LABEL[promo.plan] ? ` ${t('promo.plan', { plan: PLAN_LABEL[promo.plan]! })}` : ''}
+        {promo.usedAt ? t('promo.used') : promo.story ? t('promo.once') : t('promo.onceRoot')}
       </p>
       {error && <p className="error">{error}</p>}
       {!promo.usedAt && (
