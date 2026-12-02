@@ -259,12 +259,14 @@ export interface Promo {
   code: string;
   percent: number;
   story: string;
+  plan: string;
   createdAt: string;
   usedAt: string | null;
 }
 
 export const api = {
-  promo: (token: T) => request<{ promo: Promo | null; eligible: boolean }>('GET', '/api/promo', { token }),
+  promo: (token: T) => request<{ promo: Promo | null; eligible: boolean; claimed: boolean }>('GET', '/api/promo', { token }),
+  declinePromo: (token: T) => request<{ ok: true }>('DELETE', '/api/promo', { token }),
   claimPromo: (token: T, story: string, score: number) =>
     request<{ promo: Promo; existing: boolean }>('POST', '/api/promo/claim', { token, body: { story, score } }),
   prelogin: (email: string) => request<{ salt: string; kdf: KdfParams }>('POST', '/api/auth/prelogin', { body: { email } }),
@@ -509,6 +511,7 @@ export const api = {
 
 const KNOWN = new Set([
   'promo_not_first',
+  'promo_already_claimed',
   'promo_unavailable',
   'invalid_credentials',
   'invalid_password',

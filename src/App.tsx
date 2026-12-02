@@ -15,7 +15,7 @@ import { getLocale, isLocale, setLocale, t, useLocale } from './i18n';
 import { api } from './api';
 import { getThemePref, isThemePref, setThemePref } from './theme';
 import { isLinkRequest, type LinkRequest } from './extensionLink';
-import { resetPromo, startsWithSignup, syncPromo, writeMeCookie } from './promo';
+import { resetPromo, startsWithSignup, syncPromo } from './promo';
 import { PromoDialog } from './components/PromoDialog';
 
 type Link = { kind: 'request' | 'invite'; id: string; token: string };
@@ -121,7 +121,6 @@ export function App() {
     setOthers([]);
     void clearSession();
     resetPromo();
-    writeMeCookie(null);
   }, []);
   const switchAccount = useCallback(
     (intent: AuthIntent) => {
@@ -193,7 +192,7 @@ export function App() {
             handledLinks.current.add(linkRequest.state);
             setLinkRequest(null);
           }} />}
-      {session && <PromoDialog />}
+      {session && <PromoDialog session={session} />}
       <ConfirmHost />
     </>
   );

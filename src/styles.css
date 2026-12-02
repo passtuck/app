@@ -5038,3 +5038,12 @@ button.promo-badge:hover:not(:disabled) {
   color: var(--accent-text);
   font-size: 0.75rem;
 }
+
+button.promo-decline {
+  justify-self: center;
+  color: var(--text-3);
+  font-size: 0.8rem;
+}
+button.promo-decline:hover:not(:disabled) {
+  color: var(--danger);
+}

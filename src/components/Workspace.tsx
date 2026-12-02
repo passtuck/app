@@ -951,7 +951,7 @@ export function Workspace({ session, invite, onInviteHandled, onLock, onPassword
                   <span className="nav-label">{t('ws.log')}</span>
                 </button>
               )}
-              <PromoBadge />
+              <PromoBadge session={session} />
               <div className="account-row">
                 <AccountMenu session={session} avatarVersion={avatarVersion} onSwitch={onSwitchAccount} openAccounts={openAccounts} plan={org?.plan} />
                 <button

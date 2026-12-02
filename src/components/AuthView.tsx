@@ -15,6 +15,7 @@ import { LanguagePicker } from './LanguagePicker';
 import { ServerSetting } from './ServerSetting';
 import { RecoverAccount } from './RecoverAccount';
 import { SecretSheet } from './SecretSheet';
+import { forgetMeCookie } from '../promo';
 
 type Mode = 'login' | 'register';
 
@@ -174,6 +175,7 @@ export function AuthView({
 
   function forget(e: string) {
     forgetAccount(e);
+    forgetMeCookie(e);
     setAccounts(rememberedAccounts());
   }
 

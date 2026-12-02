@@ -15,10 +15,11 @@ interface Pending {
 export interface PromoState {
   promo: Promo | null;
   eligible: boolean;
+  claimed: boolean;
   dialog: null | { kind: 'won' | 'existing'; promo: Promo } | { kind: 'claiming' } | { kind: 'error'; message: string };
 }
 
-let state: PromoState = { promo: null, eligible: true, dialog: null };
+let state: PromoState = { promo: null, eligible: true, claimed: false, dialog: null };
 const listeners = new Set<() => void>();
 const set = (next: Partial<PromoState>) => {
   state = { ...state, ...next };
@@ -93,7 +94,7 @@ export function writeMeCookie(email: string | null, promo: Promo | null = state.
   if (promo && !promo.usedAt) {
     data.c = promo.code;
     data.d = promo.percent;
-  } else if (promo) {
+  } else if (promo || state.claimed) {
     data.u = 1;
   } else if (!state.eligible) {
     data.n = 1;
@@ -111,18 +112,34 @@ export async function syncPromo(session: Session) {
       set({ promo: r.promo, dialog: { kind: r.existing ? 'existing' : 'won', promo: r.promo } });
     } catch (err) {
       if (err instanceof ApiError && err.code === 'promo_not_first') set({ eligible: false });
+      if (err instanceof ApiError && err.code === 'promo_already_claimed') set({ eligible: false, claimed: true });
       set({ dialog: { kind: 'error', message: errorMessage(err) } });
     }
   }
   if (!pending || !state.promo) {
     try {
       const r = await api.promo(session.token);
-      set({ promo: r.promo, eligible: r.eligible });
+      set({ promo: r.promo, eligible: r.eligible, claimed: r.claimed });
     } catch {}
   }
   writeMeCookie(session.email, state.promo);
 }
 
+export async function declinePromo(session: Session) {
+  await api.declinePromo(session.token);
+  set({ promo: null, eligible: false, claimed: true, dialog: null });
+  writeMeCookie(session.email, null);
+}
+
+export function forgetMeCookie(email: string) {
+  const m = document.cookie.match(new RegExp(`(?:^|;\\s*)${COOKIE}=([^;]+)`));
+  if (!m) return;
+  try {
+    const d = JSON.parse(decodeURIComponent(m[1]!)) as { e?: string };
+    if (d.e === email) writeMeCookie(null);
+  } catch {}
+}
+
 export function resetPromo() {
-  set({ promo: null, eligible: true, dialog: null });
+  set({ promo: null, eligible: true, claimed: false, dialog: null });
 }
