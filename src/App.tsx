@@ -15,7 +15,7 @@ import { getLocale, isLocale, setLocale, t, useLocale } from './i18n';
 import { api } from './api';
 import { getThemePref, isThemePref, setThemePref } from './theme';
 import { isLinkRequest, type LinkRequest } from './extensionLink';
-import { resetPromo, startsWithSignup, syncPromo } from './promo';
+import { hasPendingCode, resetPromo, startsWithSignup, syncPromo } from './promo';
 import { PromoDialog } from './components/PromoDialog';
 
 type Link = { kind: 'request' | 'invite'; id: string; token: string };
@@ -97,6 +97,19 @@ export function App() {
   useEffect(() => {
     if (session) void syncPromo(session);
   }, [session?.userId]);
+
+  useEffect(() => {
+    if (!session) return;
+    const onFocus = () => {
+      if (hasPendingCode()) void syncPromo(session);
+    };
+    window.addEventListener('focus', onFocus);
+    document.addEventListener('visibilitychange', onFocus);
+    return () => {
+      window.removeEventListener('focus', onFocus);
+      document.removeEventListener('visibilitychange', onFocus);
+    };
+  }, [session]);
 
   const unlock = useCallback((s: Session) => {
     setNotice(null);

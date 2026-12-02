@@ -16,7 +16,7 @@ export interface PromoState {
   promo: Promo | null;
   eligible: boolean;
   claimed: boolean;
-  dialog: null | { kind: 'won' | 'existing'; promo: Promo } | { kind: 'claiming' } | { kind: 'error'; message: string };
+  dialog: null | { kind: 'won' | 'existing' | 'activated'; promo: Promo } | { kind: 'claiming' } | { kind: 'error'; message: string };
 }
 
 let state: PromoState = { promo: null, eligible: true, claimed: false, dialog: null };
@@ -102,7 +102,29 @@ export function writeMeCookie(email: string | null, promo: Promo | null = state.
   document.cookie = `${COOKIE}=${encodeURIComponent(JSON.stringify(data))}; max-age=${30 * 24 * 3600}${attrs}`;
 }
 
+const CODE_COOKIE = 'passtuck_code';
+
+function takeCodeCookie(): string | null {
+  const m = document.cookie.match(new RegExp(`(?:^|;\\s*)${CODE_COOKIE}=([^;]+)`));
+  if (!m) return null;
+  const domain = cookieDomain();
+  document.cookie = `${CODE_COOKIE}=; max-age=0; path=/${domain ? `; domain=${domain}` : ''}; SameSite=Lax`;
+  const code = decodeURIComponent(m[1]!).trim().toUpperCase();
+  return /^[A-Z0-9][A-Z0-9-]{2,30}[A-Z0-9]$/.test(code) ? code : null;
+}
+
+export const hasPendingCode = () => new RegExp(`(?:^|;\\s*)${CODE_COOKIE}=[^;]+`).test(document.cookie);
+
 export async function syncPromo(session: Session) {
+  const code = takeCodeCookie();
+  if (code && code !== state.promo?.code) {
+    try {
+      const r = await api.activatePromo(session.token, code);
+      set({ promo: r.promo, dialog: { kind: 'activated', promo: r.promo } });
+    } catch (err) {
+      set({ dialog: { kind: 'error', message: errorMessage(err) } });
+    }
+  }
   const pending = readPending();
   if (pending) {
     clearPending();
@@ -127,8 +149,12 @@ export async function syncPromo(session: Session) {
 
 export async function declinePromo(session: Session) {
   await api.declinePromo(session.token);
-  set({ promo: null, eligible: false, claimed: true, dialog: null });
-  writeMeCookie(session.email, null);
+  set({ promo: null, dialog: null });
+  try {
+    const r = await api.promo(session.token);
+    set({ promo: r.promo, eligible: r.eligible, claimed: r.claimed });
+  } catch {}
+  writeMeCookie(session.email, state.promo);
 }
 
 export function forgetMeCookie(email: string) {

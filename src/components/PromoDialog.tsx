@@ -87,8 +87,8 @@ export function PromoDialog({ session }: { session: Session }) {
     );
   }
   return (
-    <Dialog title={t('promo.title')} onClose={closePromoDialog}>
-      <p className="note">{dialog.kind === 'won' ? t('promo.won') : t('promo.existing')}</p>
+    <Dialog title={dialog.kind === 'activated' ? t('promo.activated') : t('promo.title')} onClose={closePromoDialog}>
+      {dialog.kind !== 'activated' && <p className="note">{dialog.kind === 'won' ? t('promo.won') : t('promo.existing')}</p>}
       <PromoCard promo={dialog.promo} session={session} onClose={closePromoDialog} />
     </Dialog>
   );
