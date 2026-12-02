@@ -15,6 +15,8 @@ import { getLocale, isLocale, setLocale, t, useLocale } from './i18n';
 import { api } from './api';
 import { getThemePref, isThemePref, setThemePref } from './theme';
 import { isLinkRequest, type LinkRequest } from './extensionLink';
+import { resetPromo, startsWithSignup, syncPromo, writeMeCookie } from './promo';
+import { PromoDialog } from './components/PromoDialog';
 
 type Link = { kind: 'request' | 'invite'; id: string; token: string };
 
@@ -35,7 +37,7 @@ export function App() {
   const [restoring, setRestoring] = useState(initialLink?.kind !== 'request');
   const [notice, setNotice] = useState<string | null>(null);
   const [invite, setInvite] = useState(initialLink?.kind === 'invite' ? initialLink : null);
-  const [authIntent, setAuthIntent] = useState<{ intent: AuthIntent; n: number }>({ intent: { kind: 'unlock' }, n: 0 });
+  const [authIntent, setAuthIntent] = useState<{ intent: AuthIntent; n: number }>({ intent: startsWithSignup ? { kind: 'create' } : { kind: 'unlock' }, n: 0 });
   const [noLock, setNoLock] = useState(false);
   const [linkRequest, setLinkRequest] = useState<LinkRequest | null>(null);
   const handledLinks = useRef(new Set<string>());
@@ -92,6 +94,10 @@ export function App() {
     if (session) rememberEmail(session.email);
   }, [session]);
 
+  useEffect(() => {
+    if (session) void syncPromo(session);
+  }, [session?.userId]);
+
   const unlock = useCallback((s: Session) => {
     setNotice(null);
     if (isLocale(s.locale)) setLocale(s.locale);
@@ -114,6 +120,8 @@ export function App() {
     setSession(null);
     setOthers([]);
     void clearSession();
+    resetPromo();
+    writeMeCookie(null);
   }, []);
   const switchAccount = useCallback(
     (intent: AuthIntent) => {
@@ -185,6 +193,7 @@ export function App() {
             handledLinks.current.add(linkRequest.state);
             setLinkRequest(null);
           }} />}
+      {session && <PromoDialog />}
       <ConfirmHost />
     </>
   );

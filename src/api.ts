@@ -255,7 +255,18 @@ export interface RegisterBody {
 
 type T = string;
 
+export interface Promo {
+  code: string;
+  percent: number;
+  story: string;
+  createdAt: string;
+  usedAt: string | null;
+}
+
 export const api = {
+  promo: (token: T) => request<{ promo: Promo | null; eligible: boolean }>('GET', '/api/promo', { token }),
+  claimPromo: (token: T, story: string, score: number) =>
+    request<{ promo: Promo; existing: boolean }>('POST', '/api/promo/claim', { token, body: { story, score } }),
   prelogin: (email: string) => request<{ salt: string; kdf: KdfParams }>('POST', '/api/auth/prelogin', { body: { email } }),
   register: (body: RegisterBody) => request<{ ok: true }>('POST', '/api/auth/register', { body }),
   login: (body: { email: string; authHash: string; totp?: string }) =>
@@ -497,6 +508,8 @@ export const api = {
 };
 
 const KNOWN = new Set([
+  'promo_not_first',
+  'promo_unavailable',
   'invalid_credentials',
   'invalid_password',
   'totp_required',
