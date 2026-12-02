@@ -1421,6 +1421,11 @@ textarea.autosize {
   display: grid;
   overflow-wrap: anywhere;
 }
+.table-main > .table-email {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .table-main b {
   font-weight: 600;
 }
@@ -4004,7 +4009,7 @@ button.forgot-link {
   container-name: settings;
 }
 .gh-layout {
-  grid-template-columns: clamp(180px, 26cqi, 236px) minmax(0, 1fr);
+  grid-template-columns: clamp(190px, 27cqi, 236px) minmax(0, 1fr);
   gap: clamp(1.25rem, 3cqi, 2rem);
 }
 .gh-content {
@@ -4093,9 +4098,6 @@ button.select.gh-select {
   white-space: normal;
   text-align: left;
   line-height: 1.25;
-}
-.gh-layout {
-  grid-template-columns: clamp(190px, 27cqi, 236px) minmax(0, 1fr);
 }
 .team-tabs,
 .sec-tabs {

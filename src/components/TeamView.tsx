@@ -198,7 +198,7 @@ export function TeamView({ session, state, onFlash, onChanged, onBack, onOrgChan
                 <div className="table-row" key={m.userId}>
                   <UserAvatar userId={m.userId} email={m.email} version={m.avatarVersion} size={32} />
                   <div className="table-main">
-                    <span>
+                    <span className="table-email" title={m.email}>
                       {m.email}
                       {m.userId === session.userId && <span className="note small"> ({t('team.you')})</span>}
                     </span>
