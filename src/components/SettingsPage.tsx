@@ -177,6 +177,84 @@ function AvatarEditor({
   );
 }
 
+function TelegramBlock({ session }: { session: Session }) {
+  const [info, setInfo] = useState<Awaited<ReturnType<typeof api.telegram>> | null>(null);
+  const [link, setLink] = useState<{ code: string; url: string } | null>(null);
+  const { busy, run, status } = useAction();
+  const load = () => run(async () => setInfo(await api.telegram(session.token)));
+
+  useEffect(() => {
+    load();
+  }, [session]);
+
+  useEffect(() => {
+    if (!link || info?.linked) return;
+    const timer = window.setInterval(async () => {
+      const next = await api.telegram(session.token).catch(() => null);
+      if (next?.linked) {
+        setInfo(next);
+        setLink(null);
+      }
+    }, 3000);
+    return () => window.clearInterval(timer);
+  }, [link, info?.linked]);
+
+  if (!info?.available) return null;
+
+  const connect = () =>
+    run(async () => {
+      const res = await api.telegramLink(session.token);
+      setLink(res);
+      window.open(res.url, '_blank', 'noopener');
+    });
+
+  const unlink = () =>
+    run(async () => {
+      await api.telegramUnlink(session.token);
+      setInfo({ ...info, linked: false });
+      return t('tg.unlinked');
+    });
+
+  return (
+    <div className="gh-box">
+      <div className="gh-box-row">
+        <div className="gh-box-text">
+          <span className="gh-box-title">
+            Telegram
+            <span className={`gh-pill${info.linked ? ' on' : ''}`}>{info.linked ? t('tg.linked') : t('tg.notLinked')}</span>
+          </span>
+          <span className="gh-note">
+            {info.linked
+              ? [info.username ? '@' + info.username : '', info.phone ?? ''].filter(Boolean).join(' · ') || t('tg.linkedHint')
+              : t('tg.hint')}
+          </span>
+        </div>
+        {info.linked ? (
+          <button className="pill danger" disabled={busy} onClick={unlink}>
+            {t('tg.unlink')}
+          </button>
+        ) : (
+          <button className="pill" disabled={busy} onClick={connect}>
+            {t('tg.connect')}
+          </button>
+        )}
+      </div>
+      {link && !info.linked && (
+        <div className="gh-box-body">
+          <p className="gh-note">{t('tg.codeHint', { bot: '@' + info.bot })}</p>
+          <code className="gh-code">{link.code}</code>
+          <p className="gh-note">
+            <a href={link.url} target="_blank" rel="noopener">
+              {t('tg.openBot')}
+            </a>
+          </p>
+        </div>
+      )}
+      {status}
+    </div>
+  );
+}
+
 function ProfileSection({ session, version, onChanged }: { session: Session; version: number | null; onChanged: (v: number | null) => void }) {
   const locale = useLocale();
   const [print, setPrint] = useState('');
@@ -228,6 +306,8 @@ function ProfileSection({ session, version, onChanged }: { session: Session; ver
         </div>
         <AvatarEditor session={session} version={version} onChanged={onChanged} />
       </div>
+      <Sub>{t('tg.title')}</Sub>
+      <TelegramBlock session={session} />
     </>
   );
 }

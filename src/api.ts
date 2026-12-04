@@ -330,6 +330,10 @@ export const api = {
   setup2fa: (token: T) => request<{ otpauth: string; secret: string; qr: string }>('POST', '/api/2fa/setup', { token, body: {} }),
   enable2fa: (token: T, code: string) => request<{ ok: true; backupCodes: string[] }>('POST', '/api/2fa/enable', { token, body: { code } }),
   backupCodes: (token: T, authHash: string) => request<{ codes: string[] }>('POST', '/api/2fa/backup-codes', { token, body: { authHash } }),
+  telegram: (token: T) =>
+    request<{ available: boolean; bot: string; linked: boolean; username?: string; phone?: string; linkedAt?: string }>('GET', '/api/telegram', { token }),
+  telegramLink: (token: T) => request<{ code: string; url: string; bot: string; expiresAt: string }>('POST', '/api/telegram/link', { token }),
+  telegramUnlink: (token: T) => request<{ ok: true }>('DELETE', '/api/telegram', { token }),
   upgradeKeys: (token: T, body: { publicKey: string; protectedPrivateKey: string }) =>
     request<{ ok: true }>('PUT', '/api/me/keys', { token, body }),
   setRecovery: (token: T, body: { authHash: string; recoveryAuth: string; recoveryKey: string }) =>
