@@ -24,6 +24,7 @@ import {
   recoveryAuthFor,
   type KdfParams,
   type SharedKey,
+  type PrivateKey,
 } from '../src/core/index.js';
 
 const BASE = process.env.E2E_URL;
@@ -54,7 +55,7 @@ interface User {
   email: string;
   password: string;
   publicKey: string;
-  privateKey: CryptoKey;
+  privateKey: PrivateKey;
   token: string;
   orgId: string;
   totpSecret: string;

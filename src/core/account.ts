@@ -1,4 +1,4 @@
-import { generateUserKeys, unlockPrivateKey } from './asym.js';
+import { generateUserKeys, unlockPrivateKey, type PrivateKey } from './asym.js';
 import { decryptBytes, encryptBytes, importAesKey } from './cipher.js';
 import { randomBytes, toB64 } from './encoding.js';
 import { DEFAULT_KDF, deriveMasterKey, deriveSubkeys, type KdfParams, type Subkeys } from './kdf.js';
@@ -13,7 +13,7 @@ export interface NewAccount {
   publicKey: string;
   protectedPrivateKey: string;
   userKey: CryptoKey;
-  privateKey: CryptoKey;
+  privateKey: PrivateKey;
 }
 
 export async function createAccount(password: string, kdf: KdfParams = DEFAULT_KDF): Promise<NewAccount> {

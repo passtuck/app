@@ -2,7 +2,7 @@ import { decryptBytes, deriveLogin, encryptBytes, exportUserKeyRaw, fromB64, imp
 import { api, ApiError } from './api';
 import { APP_NAME } from './config';
 import { deleteUnlock, getUnlock, putUnlock, type UnlockMethod, type UnlockRecord } from './persist';
-import type { Session } from './session';
+import { upgradeKeys, type Session } from './session';
 
 const AAD = 'device/unlock/v1';
 
@@ -110,13 +110,14 @@ export async function unlockWithDevice(rec: UnlockRecord, input: { pin?: string;
   try {
     const userKey = await importAesKey(raw);
     const privateKey = await unlockPrivateKey(userKey, res.protectedPrivateKey);
+    const up = await upgradeKeys(res.token, userKey, res.publicKey, res.protectedPrivateKey);
     return {
       userId: res.userId,
       email: res.email,
       token: res.token,
       userKey,
-      privateKey,
-      publicKey: res.publicKey,
+      privateKey: up?.privateKey ?? privateKey,
+      publicKey: up?.publicKey ?? res.publicKey,
       salt: res.salt,
       kdf: res.kdf as KdfParams,
       protectedKey: res.protectedKey,

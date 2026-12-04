@@ -242,7 +242,7 @@ export async function createRequestLink(
   expiresInHours: number,
 ): Promise<string> {
   const id = crypto.randomUUID();
-  const pair = await generateKeyPair();
+  const pair = await generateKeyPair({ pq: true });
   try {
     const protectedPrivateKey = await encryptBytes(project.key!.key, pair.privateKeyPkcs8, aad.requestKey(id));
     const { token } = await api.createRequest(s.token, project.id, {

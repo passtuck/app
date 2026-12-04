@@ -1,4 +1,4 @@
-import { seal, unseal } from './asym.js';
+import { seal, unseal, type PrivateKey } from './asym.js';
 import { decryptBytes, encryptBytes, importAesKey } from './cipher.js';
 import { randomBytes, utf8Decoder, utf8Encoder } from './encoding.js';
 
@@ -21,7 +21,7 @@ export function wrapSharedKey(key: SharedKey, recipientPublicKey: string, aad: s
   return seal(recipientPublicKey, key.raw, aad);
 }
 
-export async function unwrapSharedKey(privateKey: CryptoKey, wrapped: string, aad: string): Promise<SharedKey> {
+export async function unwrapSharedKey(privateKey: PrivateKey, wrapped: string, aad: string): Promise<SharedKey> {
   return sharedKeyFromRaw(await unseal(privateKey, wrapped, aad));
 }
 

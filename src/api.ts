@@ -282,6 +282,7 @@ export const api = {
     request<{
       userId: string;
       email: string;
+      publicKey: string;
       twoFactorEnabled: boolean;
       locale: string | null;
       theme: ThemePref | null;
@@ -329,6 +330,8 @@ export const api = {
   setup2fa: (token: T) => request<{ otpauth: string; secret: string; qr: string }>('POST', '/api/2fa/setup', { token, body: {} }),
   enable2fa: (token: T, code: string) => request<{ ok: true; backupCodes: string[] }>('POST', '/api/2fa/enable', { token, body: { code } }),
   backupCodes: (token: T, authHash: string) => request<{ codes: string[] }>('POST', '/api/2fa/backup-codes', { token, body: { authHash } }),
+  upgradeKeys: (token: T, body: { publicKey: string; protectedPrivateKey: string }) =>
+    request<{ ok: true }>('PUT', '/api/me/keys', { token, body }),
   setRecovery: (token: T, body: { authHash: string; recoveryAuth: string; recoveryKey: string }) =>
     request<{ ok: true }>('PUT', '/api/me/recovery', { token, body }),
   recoverStart: (body: { email: string; recoveryAuth: string }) => request<{ recoveryKey: string }>('POST', '/api/auth/recover/start', { body }),

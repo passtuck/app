@@ -1,4 +1,4 @@
-import { aad, createAccount, deriveLogin, newSharedKey, unlockAccount, wrapSharedKey, type KdfParams } from './core/index.js';
+import { aad, createAccount, deriveLogin, newSharedKey, unlockAccount, upgradeUserKeys, wrapSharedKey, type KdfParams, type PrivateKey } from './core/index.js';
 import { api } from './api';
 import { getLocale, t } from './i18n';
 
@@ -7,7 +7,7 @@ export interface Session {
   email: string;
   token: string;
   userKey?: CryptoKey;
-  privateKey: CryptoKey;
+  privateKey: PrivateKey;
   publicKey: string;
   salt: string;
   kdf: KdfParams;
@@ -23,6 +23,22 @@ export interface PreparedLogin {
   authHash: string;
 }
 
+export async function upgradeKeys(
+  token: string,
+  userKey: CryptoKey,
+  publicKey: string,
+  protectedPrivateKey: string,
+): Promise<{ publicKey: string; privateKey: PrivateKey } | null> {
+  try {
+    const keys = await upgradeUserKeys(userKey, publicKey, protectedPrivateKey);
+    if (!keys) return null;
+    await api.upgradeKeys(token, { publicKey: keys.publicKey, protectedPrivateKey: keys.protectedPrivateKey });
+    return keys;
+  } catch {
+    return null;
+  }
+}
+
 export const normalizeEmail = (email: string) => email.trim().toLowerCase();
 
 export async function prepareLogin(email: string, password: string): Promise<PreparedLogin> {
@@ -35,13 +51,14 @@ export async function prepareLogin(email: string, password: string): Promise<Pre
 export async function completeLogin(p: PreparedLogin, totp?: string): Promise<Session> {
   const res = await api.login({ email: p.email, authHash: p.authHash, totp });
   const { userKey, privateKey } = await unlockAccount(p.encKey, res.protectedKey, res.protectedPrivateKey);
+  const up = await upgradeKeys(res.token, userKey, res.publicKey, res.protectedPrivateKey);
   return {
     userId: res.userId,
     email: p.email,
     token: res.token,
     userKey,
-    privateKey,
-    publicKey: res.publicKey,
+    privateKey: up?.privateKey ?? privateKey,
+    publicKey: up?.publicKey ?? res.publicKey,
     salt: p.salt,
     kdf: p.kdf,
     protectedKey: res.protectedKey,
