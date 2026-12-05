@@ -3175,8 +3175,23 @@ button.select.lang-select > .icon {
   justify-content: flex-end;
 }
 @container (max-width: 640px) {
+  .detail-actions {
+    flex: 1 1 100%;
+    margin-left: 0;
+    justify-content: stretch;
+  }
+  .detail-actions > button {
+    flex: 1 1 0;
+    min-width: 0;
+    width: auto;
+    height: 40px;
+    border-radius: 12px;
+  }
+  .detail-actions > .icon-btn {
+    border: 1px solid var(--line);
+    background: var(--raise-2);
+  }
   .detail-actions .pill.collapsible {
-    width: 34px;
     padding: 0;
     gap: 0;
     justify-content: center;
