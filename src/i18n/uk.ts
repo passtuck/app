@@ -87,6 +87,7 @@ export const uk = {
   'err.network_error': 'Немає з’єднання',
   'err.unauthorized': 'Сесія завершилась — увійдіть знову',
   'err.invalid_request': 'Некоректні дані',
+  'err.banned': 'Акаунт заблоковано. Якщо це помилка, напишіть у підтримку',
   'err.rate_limited': 'Забагато спроб — зачекайте хвилину',
   'err.totp_already_enabled': '2FA вже увімкнено',
   'err.twofa_enforced': 'У вашій команді 2FA обов’язкова — вимкнути її не можна',

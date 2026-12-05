@@ -89,6 +89,7 @@ export const en: Dict = {
   'err.network_error': 'No connection',
   'err.unauthorized': 'Session expired — please sign in again',
   'err.invalid_request': 'Invalid data',
+  'err.banned': 'This account is blocked. Contact support if you think this is a mistake',
   'err.rate_limited': 'Too many attempts — wait a minute',
   'err.totp_already_enabled': '2FA is already enabled',
   'err.twofa_enforced': '2FA is required in your team and can’t be turned off',

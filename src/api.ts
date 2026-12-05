@@ -532,6 +532,7 @@ const KNOWN = new Set([
   'promo_user_has',
   'promo_unavailable',
   'invalid_credentials',
+  'banned',
   'invalid_password',
   'totp_required',
   'invalid_totp',
