@@ -436,6 +436,7 @@ export const en: Dict = {
   'set.account': 'Account',
   'set.email': 'Email',
   'set.emailHint': 'Used to sign in',
+  'auth.telegram': 'Signing in with Telegram: just enter your master password — no email or 2FA code needed.',
   'tg.title': 'Telegram',
   'tg.linked': 'Connected',
   'tg.notLinked': 'Not connected',

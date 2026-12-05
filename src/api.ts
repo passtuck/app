@@ -272,6 +272,14 @@ export const api = {
     request<{ promo: Promo; existing: boolean }>('POST', '/api/promo/claim', { token, body: { story, score } }),
   prelogin: (email: string) => request<{ salt: string; kdf: KdfParams }>('POST', '/api/auth/prelogin', { body: { email } }),
   register: (body: RegisterBody) => request<{ ok: true }>('POST', '/api/auth/register', { body }),
+  telegramPrelogin: (initData: string) =>
+    request<{ email: string; salt: string; kdf: KdfParams }>('POST', '/api/auth/telegram/prelogin', { body: { initData } }),
+  telegramLogin: (body: { initData: string; authHash: string }) =>
+    request<{ token: string; userId: string; email: string; protectedKey: string; publicKey: string; protectedPrivateKey: string; locale: string | null }>(
+      'POST',
+      '/api/auth/telegram/login',
+      { body },
+    ),
   login: (body: { email: string; authHash: string; totp?: string }) =>
     request<{ token: string; userId: string; protectedKey: string; publicKey: string; protectedPrivateKey: string; locale: string | null }>(
       'POST',

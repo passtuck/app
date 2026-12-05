@@ -5,7 +5,9 @@ import { APP_NAME, MIN_MASTER_PASSWORD } from '../config';
 import { t } from '../i18n';
 import { forgetAccount, getUnlock, rememberedAccounts, rememberedEmail, rememberEmail, type UnlockRecord } from '../persist';
 import { unlockWithDevice } from '../unlock';
-import { completeLogin, normalizeEmail, prepareLogin, signUp, type PreparedLogin, type Session } from '../session';
+import { completeLogin, normalizeEmail, prepareLogin, signUp, telegramLogin, type PreparedLogin, type Session } from '../session';
+import { telegramInitData } from '../telegram';
+import type { KdfParams } from '../core/index.js';
 import { Wordmark } from './Brand';
 import { Avatar, Icon } from './Icon';
 import { StrengthMeter } from './StrengthMeter';
@@ -113,6 +115,21 @@ export function AuthView({
       .catch(() => setServerDown(true));
   }, []);
   const prepared = useRef<PreparedLogin | null>(null);
+  const [tg, setTg] = useState<{ email: string; salt: string; kdf: KdfParams } | null>(null);
+
+  useEffect(() => {
+    if (!telegramInitData || intent.kind !== 'unlock') return;
+    api
+      .telegramPrelogin(telegramInitData)
+      .then((r) => {
+        const e = normalizeEmail(r.email);
+        setTg({ ...r, email: e });
+        setMode('login');
+        setManual(false);
+        setAccount(e);
+      })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     if (!invite) return;
@@ -251,6 +268,14 @@ export function AuthView({
         setMode('login');
         setConfirm('');
       }
+      if (!registering && tg && telegramInitData && loginEmail === tg.email) {
+        setBusy(t('auth.busyOpening'));
+        const session = await telegramLogin(telegramInitData, password, tg.salt, tg.kdf);
+        rememberEmail(session.email);
+        setPassword('');
+        onUnlocked(session);
+        return;
+      }
       if (!prepared.current) {
         setBusy(t('auth.busyChecking'));
         prepared.current = await prepareLogin(loginEmail, password);
@@ -296,6 +321,7 @@ export function AuthView({
         </p>
       )}
       {inviteError && <p className="callout warn">{inviteError}</p>}
+      {tg && account === tg.email && !device && <p className="callout ok">{t('auth.telegram')}</p>}
     </>
   );
 

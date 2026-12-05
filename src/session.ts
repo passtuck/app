@@ -66,6 +66,25 @@ export async function completeLogin(p: PreparedLogin, totp?: string): Promise<Se
   };
 }
 
+export async function telegramLogin(initData: string, password: string, salt: string, kdf: KdfParams): Promise<Session> {
+  const { encKey, authHash } = await deriveLogin(password, salt, kdf);
+  const res = await api.telegramLogin({ initData, authHash });
+  const { userKey, privateKey } = await unlockAccount(encKey, res.protectedKey, res.protectedPrivateKey);
+  const up = await upgradeKeys(res.token, userKey, res.publicKey, res.protectedPrivateKey);
+  return {
+    userId: res.userId,
+    email: res.email,
+    token: res.token,
+    userKey,
+    privateKey: up?.privateKey ?? privateKey,
+    publicKey: up?.publicKey ?? res.publicKey,
+    salt,
+    kdf,
+    protectedKey: res.protectedKey,
+    locale: res.locale,
+  };
+}
+
 export async function signUp(email: string, password: string, orgName: string): Promise<void> {
   const acc = await createAccount(password);
   const userId = crypto.randomUUID();

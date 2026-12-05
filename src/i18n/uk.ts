@@ -434,6 +434,7 @@ export const uk = {
   'set.account': 'Акаунт',
   'set.email': 'Email',
   'set.emailHint': 'Використовується для входу',
+  'auth.telegram': 'Вхід через Telegram: введіть лише майстер-пароль — пошта й код 2FA не потрібні.',
   'tg.title': 'Telegram',
   'tg.linked': 'Підключено',
   'tg.notLinked': 'Не підключено',
