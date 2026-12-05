@@ -1,9 +1,10 @@
 import { useSyncExternalStore } from 'react';
 import type { FieldDef, ItemType } from '../core/index.js';
 import { en } from './en';
+import { ru } from './ru';
 import { uk } from './uk';
 
-export type Locale = 'uk' | 'en';
+export type Locale = 'uk' | 'en' | 'ru';
 export type Key = keyof typeof uk;
 export type Dict = Record<Key, string>;
 type Params = Record<string, string | number>;
@@ -11,27 +12,50 @@ type Params = Record<string, string | number>;
 export const LOCALES: { id: Locale; label: string }[] = [
   { id: 'uk', label: 'Українська' },
   { id: 'en', label: 'English' },
+  { id: 'ru', label: 'Русский' },
 ];
 
-const DICTS: Record<Locale, Dict> = { uk, en };
-const TAGS: Record<Locale, string> = { uk: 'uk-UA', en: 'en-GB' };
+const DICTS: Record<Locale, Dict> = { uk, en, ru };
+const TAGS: Record<Locale, string> = { uk: 'uk-UA', en: 'en-GB', ru: 'ru-RU' };
 const STORAGE_KEY = 'passtuck.locale';
+const SITE_SEEN_KEY = 'passtuck.siteLang';
 
-export const isLocale = (v: unknown): v is Locale => v === 'uk' || v === 'en';
+export const isLocale = (v: unknown): v is Locale => v === 'uk' || v === 'en' || v === 'ru';
+
+function siteLang(): Locale | null {
+  if (typeof document === 'undefined') return null;
+  const v = document.cookie.match(/(?:^|;\s*)passtuck_site_lang=([^;]+)/)?.[1];
+  if (!isLocale(v)) return null;
+  try {
+    if (localStorage.getItem(SITE_SEEN_KEY) === v) return null;
+    localStorage.setItem(SITE_SEEN_KEY, v);
+  } catch {}
+  return v;
+}
+
+const fromSite = siteLang();
+
+export const localeFromSite = (): boolean => fromSite !== null;
 
 function detect(): Locale {
+  if (fromSite) return fromSite;
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
     if (isLocale(saved)) return saved;
   } catch {}
   for (const lang of navigator.languages ?? [navigator.language]) {
     const base = lang.toLowerCase().split('-')[0];
-    if (isLocale(base)) return base;
+    if (base === 'uk' || base === 'en') return base;
   }
   return 'uk';
 }
 
 let current: Locale = detect();
+if (fromSite) {
+  try {
+    localStorage.setItem(STORAGE_KEY, fromSite);
+  } catch {}
+}
 const listeners = new Set<() => void>();
 if (typeof document !== 'undefined') document.documentElement.lang = current;
 

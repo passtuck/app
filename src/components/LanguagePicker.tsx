@@ -1,7 +1,7 @@
 import { isLocale, LOCALES, setLocale, t, useLocale } from '../i18n';
 import { Select } from './Select';
 
-const SHORT: Record<string, string> = { uk: 'UK', en: 'EN' };
+const SHORT: Record<string, string> = { uk: 'UK', en: 'EN', ru: 'RU' };
 
 export function LanguagePicker() {
   const locale = useLocale();
