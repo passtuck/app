@@ -58,6 +58,7 @@ if (fromSite) {
 }
 const listeners = new Set<() => void>();
 if (typeof document !== 'undefined') document.documentElement.lang = current;
+if (typeof window !== 'undefined') window.desktop?.setLocale?.(current);
 
 export function getLocale(): Locale {
   return current;
@@ -67,6 +68,7 @@ export function setLocale(locale: Locale): void {
   if (locale === current) return;
   current = locale;
   document.documentElement.lang = locale;
+  window.desktop?.setLocale?.(locale);
   try {
     localStorage.setItem(STORAGE_KEY, locale);
   } catch {}

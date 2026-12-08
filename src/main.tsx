@@ -8,7 +8,7 @@ import './styles.css';
 import './theme';
 
 document.title = APP_NAME;
-if (window.desktop) document.documentElement.classList.add('desktop');
+if (window.desktop) document.documentElement.classList.add('desktop', `desktop-${window.desktop.platform ?? 'unknown'}`);
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

@@ -7,11 +7,36 @@ declare global {
   interface Window {
     desktop?: {
       apiBase: string;
+      version?: string;
+      platform?: string;
+      arch?: string;
       setApiBase(url: string): Promise<void>;
       setTheme?(theme: 'system' | 'light' | 'dark'): void;
+      setLocale?(locale: string): void;
+      openLogs?(): Promise<void>;
+      updates?: DesktopUpdates;
     };
   }
 }
+
+export type DesktopUpdateState = {
+  status: 'idle' | 'checking' | 'latest' | 'available' | 'downloading' | 'downloaded' | 'error' | 'unsupported';
+  version: string | null;
+  percent: number;
+  error: string | null;
+  current: string;
+  supported: boolean;
+  autoUpdate: boolean;
+};
+
+export type DesktopUpdates = {
+  initial: DesktopUpdateState | null;
+  get(): Promise<DesktopUpdateState>;
+  check(): Promise<DesktopUpdateState>;
+  install(): Promise<boolean>;
+  setAuto(enabled: boolean): Promise<DesktopUpdateState>;
+  subscribe(fn: (state: DesktopUpdateState) => void): () => void;
+};
 
 export class ApiError extends Error {
   constructor(

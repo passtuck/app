@@ -2,6 +2,7 @@ import { changeMasterPassword, deriveLogin, fingerprint } from '../core/index.js
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { api, errorMessage, UserError } from '../api';
 import { APP_BUILD, APP_NAME, MIN_MASTER_PASSWORD } from '../config';
+import { DesktopUpdates } from './DesktopUpdates';
 import { fmtDate, getLocale, isLocale, LOCALES, setLocale, t, tp, useLocale } from '../i18n';
 import type { Session } from '../session';
 import { setThemePref, useThemePref, type ThemePref } from '../theme';
@@ -845,6 +846,12 @@ function AppearanceSection({ token, showIcons, onChange }: { token: string; show
       <ThemePicker token={token} />
       <Sub>{t('set.display')}</Sub>
       <Toggle id="set-icons" title={t('set.siteIcons')} hint={t('set.siteIconsHint')} checked={showIcons} onChange={onChange} />
+      {window.desktop?.updates && (
+        <>
+          <Sub>{t('desk.title')}</Sub>
+          <DesktopUpdates bridge={window.desktop.updates} />
+        </>
+      )}
     </>
   );
 }
