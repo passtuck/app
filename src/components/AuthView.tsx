@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { api, apiBase, ApiError, UserError, errorMessage } from '../api';
 import { APP_NAME, MIN_MASTER_PASSWORD } from '../config';
 import { t } from '../i18n';
-import { forgetAccount, getUnlock, rememberedAccounts, rememberedEmail, rememberEmail, type UnlockRecord } from '../persist';
+import { deleteUnlock, forgetAccount, getUnlock, rememberedAccounts, rememberedEmail, rememberEmail, type UnlockRecord } from '../persist';
 import { unlockWithDevice } from '../unlock';
 import { completeLogin, normalizeEmail, prepareLogin, signUp, telegramLogin, type PreparedLogin, type Session } from '../session';
 import { telegramInitData } from '../telegram';
@@ -192,6 +192,7 @@ export function AuthView({
 
   function forget(e: string) {
     forgetAccount(e);
+    void deleteUnlock(e);
     forgetMeCookie(e);
     setAccounts(rememberedAccounts());
   }
@@ -199,13 +200,11 @@ export function AuthView({
   const picking = mode === 'login' && account === null && !manual && accounts.length > 0 && !inviteInfo?.email;
 
   const [device, setDevice] = useState<UnlockRecord | null>(null);
-  const [useMaster, setUseMaster] = useState(false);
   const [quick, setQuick] = useState('');
   const [autoOpening, setAutoOpening] = useState(false);
 
   useEffect(() => {
     setDevice(null);
-    setUseMaster(false);
     setQuick('');
     if (!account || mode !== 'login') return;
     let alive = true;
@@ -470,7 +469,7 @@ export function AuthView({
     );
   }
 
-  if (unlocking && (autoOpening || (device && !useMaster))) {
+  if (unlocking && (autoOpening || device)) {
     const pin = device?.method === 'pin';
     const oneClick = device?.method === 'none' || device?.method === 'passkey';
     return (
@@ -513,10 +512,6 @@ export function AuthView({
                 {busy ?? t('auth.unlock')}
               </button>
               <p className="auth-switch">
-                <button type="button" className="link" onClick={() => setUseMaster(true)}>
-                  {t('auth.useMaster')}
-                </button>
-                {' · '}
                 <button type="button" className="link" onClick={loginOther}>
                   {t('auth.otherAccountShort')}
                 </button>

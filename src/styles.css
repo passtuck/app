@@ -5062,3 +5062,50 @@ button.promo-decline {
 button.promo-decline:hover:not(:disabled) {
   color: var(--danger);
 }
+
+@supports (height: 100dvh) {
+  html,
+  body {
+    height: 100dvh;
+  }
+}
+
+@media (max-width: 520px), (max-height: 760px) {
+  .auth {
+    padding: 0.75rem;
+  }
+  .auth-card {
+    gap: 0.65rem;
+    padding: 1.4rem 1.25rem 1.15rem;
+  }
+  .auth-brand {
+    margin-bottom: 0.1rem;
+  }
+  .auth-brand .brand-word {
+    width: auto;
+    height: 42px;
+    margin-bottom: 0.45rem;
+  }
+  .auth-brand h1 {
+    font-size: 1.4rem;
+  }
+  .auth-step-icon {
+    width: 44px;
+    height: 44px;
+    margin-bottom: 0.5rem;
+  }
+  .auth-card input {
+    height: 42px;
+  }
+  .auth-card > button.primary {
+    height: 44px;
+    margin-top: 0.1rem;
+  }
+  .auth-card label {
+    gap: 0.3rem;
+  }
+  .lang-select {
+    top: 10px;
+    right: 10px;
+  }
+}
