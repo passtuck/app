@@ -20,6 +20,7 @@ import { AUTO_LOCK_CHOICES, setAutoLockMinutes, useAutoLockMinutes } from '../au
 import { Dialog } from './Dialog';
 import type { UnlockMethod } from '../persist';
 import { currentUnlockMethod, passkeySupported, setUnlockMethod } from '../unlock';
+import { inTelegram } from '../telegram';
 
 export type Section = 'profile' | 'security' | 'appearance' | 'team' | 'import';
 
@@ -610,8 +611,9 @@ function UnlockBlock({ session }: { session: Session }) {
     <>
       <p className="gh-note">{t('unl.hint')}</p>
       <div className="unlock-options" role="radiogroup" aria-label={t('unl.title')}>
-        {UNLOCK_METHODS.filter((o) => o.id !== 'passkey' || passkeySupported() || method === 'passkey').map((o) => {
-          const off = o.id === 'totp' && !tfa;
+        {UNLOCK_METHODS.filter((o) => o.id !== 'passkey' || passkeySupported() || inTelegram || method === 'passkey').map((o) => {
+          const noPasskey = o.id === 'passkey' && inTelegram;
+          const off = (o.id === 'totp' && !tfa) || noPasskey;
           return (
             <button
               key={o.id}
@@ -628,7 +630,7 @@ function UnlockBlock({ session }: { session: Session }) {
               </span>
               <span className="unlock-text">
                 <span className="unlock-title">{t(o.title)}</span>
-                <span className="gh-note">{off ? t('unl.totpOff') : t(o.hint)}</span>
+                <span className="gh-note">{noPasskey ? t('unl.passkeyTelegram') : off ? t('unl.totpOff') : t(o.hint)}</span>
               </span>
             </button>
           );

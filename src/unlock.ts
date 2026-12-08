@@ -3,6 +3,7 @@ import { api, ApiError } from './api';
 import { APP_NAME } from './config';
 import { deleteUnlock, getUnlock, putUnlock, type UnlockMethod, type UnlockRecord } from './persist';
 import { upgradeKeys, type Session } from './session';
+import { inTelegram } from './telegram';
 
 const AAD = 'device/unlock/v1';
 
@@ -20,7 +21,7 @@ async function deviceKey(secretB64: string, userId: string): Promise<CryptoKey> 
 const b64u = (b: ArrayBuffer): string => toB64(new Uint8Array(b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const fromB64u = (s: string): Uint8Array => fromB64(s.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (s.length % 4)) % 4));
 
-export const passkeySupported = (): boolean => !window.desktop && typeof window.PublicKeyCredential === 'function';
+export const passkeySupported = (): boolean => !window.desktop && !inTelegram && typeof window.PublicKeyCredential === 'function';
 
 async function createPasskey(session: Session) {
   const cred = (await navigator.credentials.create({

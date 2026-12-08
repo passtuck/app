@@ -652,6 +652,7 @@ export const ru: Dict = {
   'unl.totpOff': 'Сначала включите 2FA во вкладке «Вход и 2FA».',
   'unl.passkey': 'Ключ доступа (passkey)',
   'unl.passkeyHint': 'Touch ID, Windows Hello, телефон или аппаратный ключ. Работает в веб-версии.',
+  'unl.passkeyTelegram': 'В Telegram ключи доступа недоступны — Telegram не позволяет их использовать. Выберите PIN-код или настройте ключ доступа в браузере.',
   'unl.password': 'Мастер-пароль',
   'unl.passwordHint': 'Каждый раз вводить мастер-пароль. Надёжнее всего.',
   'unl.confirmTitle': 'Подтвердите мастер-паролем',

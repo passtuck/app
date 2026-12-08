@@ -650,6 +650,7 @@ export const uk = {
   'unl.totpOff': 'Спочатку увімкніть 2FA у вкладці «Вхід і 2FA».',
   'unl.passkey': 'Ключ доступу (passkey)',
   'unl.passkeyHint': 'Touch ID, Windows Hello, телефон або апаратний ключ. Працює у веб-версії.',
+  'unl.passkeyTelegram': 'У Telegram ключі доступу недоступні — Telegram не дозволяє їх використовувати. Оберіть PIN-код або налаштуйте ключ доступу у браузері.',
   'unl.password': 'Майстер-пароль',
   'unl.passwordHint': 'Щоразу вводити майстер-пароль. Найнадійніше.',
   'unl.confirmTitle': 'Підтвердіть майстер-паролем',

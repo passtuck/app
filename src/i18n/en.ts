@@ -652,6 +652,7 @@ export const en: Dict = {
   'unl.totpOff': 'Turn on 2FA in the “Sign-in & 2FA” tab first.',
   'unl.passkey': 'Passkey',
   'unl.passkeyHint': 'Touch ID, Windows Hello, your phone or a security key. Works in the browser version.',
+  'unl.passkeyTelegram': 'Passkeys aren’t available in Telegram — Telegram doesn’t allow them. Choose a PIN code, or set up a passkey in your browser.',
   'unl.password': 'Master password',
   'unl.passwordHint': 'Enter your master password every time. Most secure.',
   'unl.confirmTitle': 'Confirm with your master password',
