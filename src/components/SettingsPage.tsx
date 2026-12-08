@@ -1,6 +1,6 @@
 import { changeMasterPassword, deriveLogin, fingerprint } from '../core/index.js';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { api, errorMessage, UserError } from '../api';
+import { api, errorMessage, UserError, type DesktopSettings } from '../api';
 import { APP_BUILD, APP_NAME, MIN_MASTER_PASSWORD } from '../config';
 import { DesktopUpdates } from './DesktopUpdates';
 import { fmtDate, getLocale, isLocale, LOCALES, setLocale, t, tp, useLocale } from '../i18n';
@@ -23,7 +23,7 @@ import type { UnlockMethod } from '../persist';
 import { currentUnlockMethod, passkeySupported, setUnlockMethod } from '../unlock';
 import { inTelegram } from '../telegram';
 
-export type Section = 'profile' | 'security' | 'appearance' | 'team' | 'import';
+export type Section = 'profile' | 'security' | 'appearance' | 'desktop' | 'team' | 'import';
 
 interface Props {
   session: Session;
@@ -846,10 +846,71 @@ function AppearanceSection({ token, showIcons, onChange }: { token: string; show
       <ThemePicker token={token} />
       <Sub>{t('set.display')}</Sub>
       <Toggle id="set-icons" title={t('set.siteIcons')} hint={t('set.siteIconsHint')} checked={showIcons} onChange={onChange} />
-      {window.desktop?.updates && (
+    </>
+  );
+}
+
+function DesktopSection() {
+  const bridge = window.desktop!;
+  const [prefs, setPrefs] = useState<DesktopSettings | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    bridge.settings
+      ?.get()
+      .then((p) => alive && setPrefs(p))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [bridge]);
+
+  const change = (patch: Partial<Pick<DesktopSettings, 'launchAtLogin' | 'startHidden' | 'closeToTray'>>) => {
+    if (!prefs || !bridge.settings) return;
+    setPrefs({ ...prefs, ...patch });
+    bridge.settings
+      .set(patch)
+      .then(setPrefs)
+      .catch(() => bridge.settings?.get().then(setPrefs));
+  };
+
+  return (
+    <>
+      <Heading>{t('desk.title')}</Heading>
+      {prefs && (
         <>
-          <Sub>{t('desk.title')}</Sub>
-          <DesktopUpdates bridge={window.desktop.updates} />
+          <Sub>{t('desk.startup')}</Sub>
+          <Toggle
+            id="set-launch"
+            title={t('desk.launch')}
+            hint={prefs.launchSupported ? t('desk.launchHint') : t('desk.launchUnsupported')}
+            checked={prefs.launchAtLogin}
+            disabled={!prefs.launchSupported}
+            onChange={(v) => change({ launchAtLogin: v })}
+          />
+          <Toggle
+            id="set-start-hidden"
+            title={t('desk.startHidden')}
+            hint={t('desk.startHiddenHint')}
+            checked={prefs.startHidden}
+            disabled={!prefs.launchAtLogin}
+            onChange={(v) => change({ startHidden: v })}
+          />
+          <Toggle id="set-close-tray" title={t('desk.closeToTray')} hint={t('desk.closeToTrayHint')} checked={prefs.closeToTray} onChange={(v) => change({ closeToTray: v })} />
+          {bridge.quit && (
+            <div className="desk-actions">
+              <button type="button" className="pill" onClick={() => void bridge.quit?.()}>
+                <Icon name="logout" size={16} />
+                {t('desk.quit')}
+              </button>
+            </div>
+          )}
+        </>
+      )}
+      {bridge.updates && (
+        <>
+          <Sub>{t('desk.updates')}</Sub>
+          <DesktopUpdates bridge={bridge.updates} />
         </>
       )}
     </>
@@ -1132,6 +1193,7 @@ export function SettingsPage(props: Props) {
     { id: 'profile', icon: 'user', label: t('set.nav.profile') },
     { id: 'security', icon: 'shield', label: t('set.nav.security') },
     { id: 'appearance', icon: 'layout', label: t('set.nav.appearance') },
+    ...(window.desktop ? [{ id: 'desktop' as const, icon: 'monitor' as const, label: t('set.nav.desktop') }] : []),
   ];
 
   return (
@@ -1170,6 +1232,7 @@ export function SettingsPage(props: Props) {
         <section className="gh-content">
           {section === 'profile' && <ProfileSection session={session} version={avatarVersion} onChanged={onAvatarChanged} />}
           {section === 'security' && <SecuritySection session={session} onOrgChanged={onOrgChanged} onPasswordChanged={onPasswordChanged} />}
+          {section === 'desktop' && window.desktop && <DesktopSection />}
           {section === 'appearance' && <AppearanceSection token={session.token} showIcons={showIcons} onChange={onShowIconsChange} />}
           {section === 'import' && state && (
             <>

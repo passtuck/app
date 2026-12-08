@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AuthView, type AuthIntent } from './components/AuthView';
 import { ConfirmHost } from './components/Confirm';
+import { DesktopPrompts } from './components/DesktopPrompts';
 import { ExtensionLinkDialog } from './components/ExtensionLinkDialog';
 import { Wordmark } from './components/Brand';
 import { RequestPage } from './components/RequestPage';
@@ -208,6 +209,7 @@ export function App() {
           }} />}
       {session && <PromoDialog session={session} />}
       <ConfirmHost />
+      {window.desktop?.prompts && <DesktopPrompts />}
     </>
   );
 }

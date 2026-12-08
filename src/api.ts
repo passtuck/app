@@ -15,6 +15,15 @@ declare global {
       setLocale?(locale: string): void;
       openLogs?(): Promise<void>;
       updates?: DesktopUpdates;
+      prompts?: {
+        ready(): Promise<DesktopPrompt | null>;
+        subscribe(fn: (prompt: DesktopPrompt) => void): () => void;
+      };
+      settings?: {
+        get(): Promise<DesktopSettings>;
+        set(patch: Partial<Pick<DesktopSettings, 'launchAtLogin' | 'startHidden' | 'closeToTray'>>): Promise<DesktopSettings>;
+      };
+      quit?(): Promise<void>;
     };
   }
 }
@@ -27,6 +36,19 @@ export type DesktopUpdateState = {
   current: string;
   supported: boolean;
   autoUpdate: boolean;
+};
+
+export type DesktopPrompt =
+  | { kind: 'ready'; version: string }
+  | { kind: 'available'; version: string; url: string }
+  | { kind: 'latest'; version: string }
+  | { kind: 'error'; error: string };
+
+export type DesktopSettings = {
+  launchAtLogin: boolean;
+  startHidden: boolean;
+  closeToTray: boolean;
+  launchSupported: boolean;
 };
 
 export type DesktopUpdates = {

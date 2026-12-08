@@ -5156,3 +5156,35 @@ button.promo-decline:hover:not(:disabled) {
 .desk-actions a.pill {
   text-decoration: none;
 }
+
+.desk-prompt {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.875rem;
+  margin-bottom: 1.25rem;
+}
+.desk-prompt .confirm-text {
+  margin: 0;
+  line-height: 1.5;
+}
+.desk-prompt-icon {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+.desk-prompt-icon.warn {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+.desk-prompt-detail {
+  margin: 0.5rem 0 0;
+  word-break: break-word;
+}
+.desk-actions .pill {
+  gap: 0.4rem;
+}

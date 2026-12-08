@@ -85,9 +85,9 @@ export function DesktopUpdates({ bridge }: { bridge: Bridge }) {
             {t('desk.restart')}
           </button>
         ) : state.status === 'available' ? (
-          <a className="pill primary" href={RELEASES_URL} target="_blank" rel="noreferrer">
+          <button type="button" className="pill primary" onClick={() => window.open(RELEASES_URL, '_blank', 'noopener')}>
             {t('desk.download')}
-          </a>
+          </button>
         ) : (
           state.supported && (
             <button type="button" className="pill" disabled={checking} onClick={() => void check()}>
