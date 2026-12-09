@@ -1066,4 +1066,6 @@ export const en: Dict = {
   'nf.title': 'Page not found',
   'nf.text': 'The link is outdated or contains a typo.',
   'nf.home': 'Go to home',
+  'err.role_above_yours': 'You can’t grant permissions you don’t have yourself',
+  'err.own_role': 'Only the workspace owner can change your own role',
 };

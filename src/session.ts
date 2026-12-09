@@ -66,9 +66,9 @@ export async function completeLogin(p: PreparedLogin, totp?: string): Promise<Se
   };
 }
 
-export async function telegramLogin(initData: string, password: string, salt: string, kdf: KdfParams): Promise<Session> {
+export async function telegramLogin(initData: string, password: string, salt: string, kdf: KdfParams, totp?: string): Promise<Session> {
   const { encKey, authHash } = await deriveLogin(password, salt, kdf);
-  const res = await api.telegramLogin({ initData, authHash });
+  const res = await api.telegramLogin({ initData, authHash, ...(totp ? { totp } : {}) });
   const { userKey, privateKey } = await unlockAccount(encKey, res.protectedKey, res.protectedPrivateKey);
   const up = await upgradeKeys(res.token, userKey, res.publicKey, res.protectedPrivateKey);
   return {

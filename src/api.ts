@@ -321,7 +321,7 @@ export const api = {
   register: (body: RegisterBody) => request<{ ok: true }>('POST', '/api/auth/register', { body }),
   telegramPrelogin: (initData: string) =>
     request<{ email: string; salt: string; kdf: KdfParams }>('POST', '/api/auth/telegram/prelogin', { body: { initData } }),
-  telegramLogin: (body: { initData: string; authHash: string }) =>
+  telegramLogin: (body: { initData: string; authHash: string; totp?: string }) =>
     request<{ token: string; userId: string; email: string; protectedKey: string; publicKey: string; protectedPrivateKey: string; locale: string | null }>(
       'POST',
       '/api/auth/telegram/login',
@@ -573,6 +573,8 @@ export const api = {
 };
 
 const KNOWN = new Set([
+  'role_above_yours',
+  'own_role',
   'promo_not_first',
   'promo_already_claimed',
   'promo_invalid',

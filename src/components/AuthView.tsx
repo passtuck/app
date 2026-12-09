@@ -293,7 +293,7 @@ export function AuthView({
       }
       if (!registering && tg && telegramInitData && loginEmail === tg.email) {
         setBusy(t('auth.busyOpening'));
-        const session = await telegramLogin(telegramInitData, password, tg.salt, tg.kdf);
+        const session = await telegramLogin(telegramInitData, password, tg.salt, tg.kdf, needTotp ? totp.trim() : undefined);
         rememberEmail(session.email);
         setPassword('');
         onUnlocked(session);

@@ -19,6 +19,7 @@ export const MIN_KDF = { memoryKiB: 19 * 1024, iterations: 2 } as const;
 
 export async function deriveMasterKey(password: string, saltB64: string, kdf: KdfParams): Promise<Uint8Array> {
   if (kdf.alg !== 'argon2id') throw new Error(`Unsupported KDF: ${kdf.alg}`);
+  if (!(kdf.memoryKiB >= MIN_KDF.memoryKiB && kdf.iterations >= MIN_KDF.iterations && kdf.parallelism >= 1)) throw new Error('weak_kdf');
   return argon2id({
     password: password.normalize('NFKC'),
     salt: fromB64(saltB64),
