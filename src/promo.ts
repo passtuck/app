@@ -65,10 +65,9 @@ export const startsWithSignup = /^\/signup\/?$/.test(location.pathname);
       localStorage.setItem(PENDING_KEY, JSON.stringify({ story: m[1]!, score: Number(m[2]), at: Date.now() } satisfies Pending));
     } catch {}
   }
-  if (raw || /^\/(signup|login)\/?$/.test(url.pathname)) {
+  if (raw) {
     url.searchParams.delete('promo');
-    const path = /^\/(signup|login)\/?$/.test(url.pathname) ? '/' : url.pathname;
-    history.replaceState(history.state, '', path + (url.search === '?' ? '' : url.search) + url.hash);
+    history.replaceState(history.state, '', url.pathname + (url.search === '?' ? '' : url.search) + url.hash);
   }
 })();
 

@@ -49,6 +49,7 @@ import { TeamView } from './TeamView';
 import { TwoFactorSetup } from './TwoFactorSetup';
 import { UserAvatar } from './UserAvatar';
 import { Select } from './Select';
+import { leaveAuth, navigate, parseRoute, routePath, usePath } from '../route';
 
 type View =
   | { kind: 'home' }
@@ -100,7 +101,14 @@ export function Workspace({ session, invite, onInviteHandled, onLock, onPassword
   const [orgs, setOrgs] = useState<OrgInfo[] | null>(null);
   const [orgId, setOrgId] = useState<string | null>(null);
   const [state, setState] = useState<OrgState | null>(null);
-  const [view, setView] = useState<View>({ kind: 'home' });
+  const path = usePath();
+  const view = useMemo<View>(() => {
+    const r = parseRoute(path);
+    return r.kind === 'login' || r.kind === 'signup' || r.kind === 'recover' || r.kind === 'notFound' ? { kind: 'home' } : r;
+  }, [path]);
+  const setView = useCallback((v: View) => navigate(routePath(v), v.kind === 'search' && view.kind === 'search'), [view.kind]);
+  useEffect(() => leaveAuth(), []);
+  const prevOrg = useRef<string | null>(null);
   const [openGroups, setOpenGroups] = useState<Set<string>>(new Set());
   const [editor, setEditor] = useState<Editor | null>(null);
   const [showIcons, setShowIcons] = useState(getShowIcons);
@@ -195,7 +203,8 @@ export function Workspace({ session, invite, onInviteHandled, onLock, onPassword
   useEffect(() => {
     if (!orgId) return;
     rememberOrg(orgId);
-    setView({ kind: 'home' });
+    if (prevOrg.current && prevOrg.current !== orgId) setView({ kind: 'home' });
+    prevOrg.current = orgId;
     setState(null);
     setOpenFolders(new Set());
     setFolderItems({});
@@ -493,6 +502,13 @@ export function Workspace({ session, invite, onInviteHandled, onLock, onPassword
   }
 
   const project = view.kind === 'project' ? (state?.projects.find((p) => p.id === view.id) ?? null) : null;
+  const latestView = useRef(view);
+  latestView.current = view;
+  useEffect(() => {
+    const v = latestView.current;
+    if (!state) return;
+    if ((v.kind === 'project' && !state.projects.some((p) => p.id === v.id)) || (v.kind === 'group' && !state.clients.some((c) => c.id === v.id))) navigate('/', true);
+  }, [state]);
 
   function renderMain() {
     if (!orgs) return <div className="empty big">{t('common.loading')}</div>;
@@ -513,6 +529,7 @@ export function Workspace({ session, invite, onInviteHandled, onLock, onPassword
           onPasswordChanged={onPasswordChanged}
           onBack={() => setView({ kind: 'home' })}
           initialSection={view.section}
+          onSectionChange={(section) => navigate(routePath({ kind: 'settings', section }), true)}
           favorites={favorites}
           onImported={async (count, projectId, pending) => {
             await reloadState();

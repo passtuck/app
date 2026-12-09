@@ -36,6 +36,7 @@ interface Props {
   onPasswordChanged: () => void;
   onBack: () => void;
   initialSection?: Section;
+  onSectionChange?: (section: Section) => void;
   onImported: (count: number, projectId: string | null, pending?: boolean) => void;
   favorites: Set<string>;
 }
@@ -1184,7 +1185,14 @@ function SettingCard({
 
 export function SettingsPage(props: Props) {
   const { session, state, avatarVersion, onAvatarChanged, showIcons, onShowIconsChange, onOrgChanged, onPasswordChanged, onBack, onImported } = props;
-  const [section, setSection] = useState<Section>(props.initialSection ?? 'profile');
+  const [section, setSectionState] = useState<Section>(props.initialSection ?? 'profile');
+  const setSection = (next: Section) => {
+    setSectionState(next);
+    props.onSectionChange?.(next);
+  };
+  useEffect(() => {
+    if (props.initialSection) setSectionState(props.initialSection);
+  }, [props.initialSection]);
   const isOwner = !!state?.org.perms.includes('team.settings');
   const canImport = !!state && (can(state.org, 'folders.create') || state.projects.some((p) => p.key && canIn(p, 'create')));
   const [dataTab, setDataTab] = useState<'import' | 'export'>(canImport ? 'import' : 'export');

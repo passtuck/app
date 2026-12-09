@@ -12,12 +12,13 @@ import { useActivity, useIdleTimer } from './hooks';
 import { clearSession, loadOtherSessions, loadSession, rememberEmail, saveSession } from './persist';
 import { currentUnlockMethod } from './unlock';
 import type { Session } from './session';
-import { getLocale, isLocale, localeFromSite, setLocale, t, useLocale } from './i18n';
+import { getLocale, isLocale, localeFromSite, setLocale, t, useLocale, type Key } from './i18n';
 import { api } from './api';
 import { getThemePref, isThemePref, setThemePref } from './theme';
 import { isLinkRequest, type LinkRequest } from './extensionLink';
 import { hasPendingCode, resetPromo, startsWithSignup, syncPromo } from './promo';
 import { PromoDialog } from './components/PromoDialog';
+import { isAuthRoute, navigate, parseRoute, usePath, type Route } from './route';
 
 type Link = { kind: 'request' | 'invite'; id: string; token: string };
 
@@ -173,8 +174,12 @@ export function App() {
   }, [session, others, ttl]);
   useActivity(session !== null, 30_000, touch);
 
+  const route = parseRoute(usePath());
+  usePageMeta(initialLink?.kind === 'request' ? null : route);
+
   if (initialLink?.kind === 'request') return <RequestPage id={initialLink.id} token={initialLink.token} />;
   if (restoring) return null;
+  if (route.kind === 'notFound') return <NotFound />;
 
   return (
     <>
@@ -211,6 +216,54 @@ export function App() {
       <ConfirmHost />
       {window.desktop?.prompts && <DesktopPrompts />}
     </>
+  );
+}
+
+const TITLES: Partial<Record<Route['kind'], Key>> = {
+  login: 'auth.loginTitle',
+  signup: 'auth.registerTitle',
+  recover: 'rec.title',
+  settings: 'ws.settings',
+  team: 'ws.team',
+  trash: 'ws.trash',
+  log: 'ws.log',
+  favorites: 'fav.title',
+  search: 'search.title',
+  report: 'rep.nav',
+  approvals: 'chg.nav',
+  notFound: 'nf.title',
+};
+
+function usePageMeta(route: Route | null) {
+  const locale = useLocale();
+  useEffect(() => {
+    if (!route) return;
+    const key = TITLES[route.kind];
+    document.title = key ? `${t(key)} — ${APP_NAME}` : APP_NAME;
+    let robots = document.querySelector<HTMLMetaElement>('meta[name="robots"]');
+    if (!robots) {
+      robots = document.createElement('meta');
+      robots.name = 'robots';
+      document.head.appendChild(robots);
+    }
+    robots.content = isAuthRoute(route) && route.kind !== 'recover' ? 'index, follow' : 'noindex, nofollow';
+  }, [route?.kind, locale]);
+}
+
+function NotFound() {
+  return (
+    <div className="app-body">
+      <div className="empty big">
+        <h2>{t('nf.title')}</h2>
+        <p>{t('nf.text')}</p>
+        <button
+          className="primary"
+          onClick={() => navigate('/')}
+        >
+          {t('nf.home')}
+        </button>
+      </div>
+    </div>
   );
 }
 

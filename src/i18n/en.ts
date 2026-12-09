@@ -1063,4 +1063,7 @@ export const en: Dict = {
   'desk.latestText': 'You have the latest version of Passtuck ({version}).',
   'desk.errorTitle': 'Could not check for updates',
   'desk.errorText': 'Check your internet connection and try again later.',
+  'nf.title': 'Page not found',
+  'nf.text': 'The link is outdated or contains a typo.',
+  'nf.home': 'Go to home',
 };

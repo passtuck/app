@@ -18,6 +18,7 @@ import { ServerSetting } from './ServerSetting';
 import { RecoverAccount } from './RecoverAccount';
 import { SecretSheet } from './SecretSheet';
 import { forgetMeCookie } from '../promo';
+import { goToAuth, parseRoute, usePath } from '../route';
 
 type Mode = 'login' | 'register';
 
@@ -103,7 +104,7 @@ export function AuthView({
   const [error, setError] = useState<string | null>(null);
   const [offer2fa, setOffer2fa] = useState<Session | null>(null);
   const [recoveryStep, setRecoveryStep] = useState<{ session: Session; code: string } | null>(null);
-  const [recovering, setRecovering] = useState(false);
+  const [recovering, setRecovering] = useState(() => parseRoute(location.pathname).kind === 'recover');
   const [localNotice, setLocalNotice] = useState<string | null>(null);
   const [useBackup, setUseBackup] = useState(false);
   const [serverDown, setServerDown] = useState(false);
@@ -161,6 +162,29 @@ export function AuthView({
     setConfirm('');
     resetPrepared();
   }
+
+  const path = usePath();
+  useEffect(() => {
+    const r = parseRoute(path);
+    if (r.kind === 'recover') {
+      if (!recovering) setRecovering(true);
+      return;
+    }
+    if (r.kind !== 'login' && r.kind !== 'signup') return;
+    if (recovering) {
+      setRecovering(false);
+      setError(null);
+    }
+    if (r.kind === 'signup' && mode !== 'register') {
+      setManual(true);
+      switchMode('register');
+    } else if (r.kind === 'login' && mode !== 'login') switchMode('login');
+  }, [path]);
+
+  useEffect(() => {
+    if (busy || recoveryStep || offer2fa) return;
+    goToAuth(recovering ? '/recover' : mode === 'register' ? '/signup' : '/login');
+  }, [mode, recovering, busy, recoveryStep, offer2fa]);
 
   function useAnotherAccount() {
     setAccount(null);
