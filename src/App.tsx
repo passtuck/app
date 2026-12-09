@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AuthView, type AuthIntent } from './components/AuthView';
+import { BannedView } from './components/BannedView';
 import { ConfirmHost } from './components/Confirm';
 import { DesktopPrompts } from './components/DesktopPrompts';
 import { ExtensionLinkDialog } from './components/ExtensionLinkDialog';
@@ -41,6 +42,7 @@ export function App() {
   const [invite, setInvite] = useState(initialLink?.kind === 'invite' ? initialLink : null);
   const [authIntent, setAuthIntent] = useState<{ intent: AuthIntent; n: number }>({ intent: startsWithSignup ? { kind: 'create' } : { kind: 'unlock' }, n: 0 });
   const [noLock, setNoLock] = useState(false);
+  const [banned, setBanned] = useState<Session | null>(null);
   const [linkRequest, setLinkRequest] = useState<LinkRequest | null>(null);
   const handledLinks = useRef(new Set<string>());
 
@@ -185,7 +187,9 @@ export function App() {
     <>
       {window.desktop && <TitleBar />}
       <div className="app-body">
-        {session ? (
+        {banned && !session ? (
+          <BannedView session={banned} onExit={() => setBanned(null)} />
+        ) : session ? (
           <Workspace
             key={session.userId}
             session={session}
@@ -205,6 +209,7 @@ export function App() {
             notice={notice ?? (linkRequest ? t('ext.signIn') : null)}
             openAccounts={others.map((o) => o.email)}
             onResume={resume}
+            onBanned={setBanned}
           />
         )}
       </div>

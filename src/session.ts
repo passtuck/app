@@ -1,5 +1,5 @@
 import { aad, createAccount, deriveLogin, newSharedKey, unlockAccount, upgradeUserKeys, wrapSharedKey, type KdfParams, type PrivateKey } from './core/index.js';
-import { api } from './api';
+import { api, ApiError } from './api';
 import { getLocale, t } from './i18n';
 
 export interface Session {
@@ -39,6 +39,30 @@ export async function upgradeKeys(
   }
 }
 
+export class BannedError extends Error {
+  constructor(readonly session: Session) {
+    super('banned');
+  }
+}
+
+async function bannedSession(err: unknown, encKey: CryptoKey, email: string, salt: string, kdf: KdfParams): Promise<never> {
+  const d = err instanceof ApiError && err.code === 'banned' ? err.data : null;
+  if (!d || typeof d.token !== 'string' || typeof d.protectedKey !== 'string' || typeof d.protectedPrivateKey !== 'string') throw err;
+  const { userKey, privateKey } = await unlockAccount(encKey, d.protectedKey, d.protectedPrivateKey);
+  throw new BannedError({
+    userId: String(d.userId),
+    email,
+    token: d.token,
+    userKey,
+    privateKey,
+    publicKey: String(d.publicKey),
+    salt,
+    kdf,
+    protectedKey: d.protectedKey,
+    locale: typeof d.locale === 'string' ? d.locale : null,
+  });
+}
+
 export const normalizeEmail = (email: string) => email.trim().toLowerCase();
 
 export async function prepareLogin(email: string, password: string): Promise<PreparedLogin> {
@@ -49,7 +73,7 @@ export async function prepareLogin(email: string, password: string): Promise<Pre
 }
 
 export async function completeLogin(p: PreparedLogin, totp?: string): Promise<Session> {
-  const res = await api.login({ email: p.email, authHash: p.authHash, totp });
+  const res = await api.login({ email: p.email, authHash: p.authHash, totp }).catch((err) => bannedSession(err, p.encKey, p.email, p.salt, p.kdf));
   const { userKey, privateKey } = await unlockAccount(p.encKey, res.protectedKey, res.protectedPrivateKey);
   const up = await upgradeKeys(res.token, userKey, res.publicKey, res.protectedPrivateKey);
   return {
@@ -68,7 +92,9 @@ export async function completeLogin(p: PreparedLogin, totp?: string): Promise<Se
 
 export async function telegramLogin(initData: string, password: string, salt: string, kdf: KdfParams, totp?: string): Promise<Session> {
   const { encKey, authHash } = await deriveLogin(password, salt, kdf);
-  const res = await api.telegramLogin({ initData, authHash, ...(totp ? { totp } : {}) });
+  const res = await api.telegramLogin({ initData, authHash, ...(totp ? { totp } : {}) }).catch((err) =>
+    bannedSession(err, encKey, typeof (err as ApiError).data?.email === 'string' ? ((err as ApiError).data.email as string) : '', salt, kdf),
+  );
   const { userKey, privateKey } = await unlockAccount(encKey, res.protectedKey, res.protectedPrivateKey);
   const up = await upgradeKeys(res.token, userKey, res.publicKey, res.protectedPrivateKey);
   return {

@@ -5,7 +5,7 @@ import { APP_NAME, MIN_MASTER_PASSWORD } from '../config';
 import { t } from '../i18n';
 import { deleteUnlock, forgetAccount, getUnlock, rememberedAccounts, rememberedEmail, rememberEmail, type UnlockRecord } from '../persist';
 import { unlockWithDevice } from '../unlock';
-import { completeLogin, normalizeEmail, prepareLogin, signUp, telegramLogin, type PreparedLogin, type Session } from '../session';
+import { BannedError, completeLogin, normalizeEmail, prepareLogin, signUp, telegramLogin, type PreparedLogin, type Session } from '../session';
 import { telegramInitData } from '../telegram';
 import type { KdfParams } from '../core/index.js';
 import { Wordmark } from './Brand';
@@ -78,6 +78,7 @@ export function AuthView({
   intent = { kind: 'unlock' },
   openAccounts = [],
   onResume,
+  onBanned,
 }: {
   onUnlocked: (s: Session) => void;
   invite: { id: string; token: string } | null;
@@ -85,6 +86,7 @@ export function AuthView({
   intent?: AuthIntent;
   openAccounts?: string[];
   onResume?: (email: string) => void;
+  onBanned?: (s: Session) => void;
 }) {
   const [mode, setMode] = useState<Mode>(intent.kind === 'create' ? 'register' : 'login');
   const [accounts, setAccounts] = useState<string[]>(() => rememberedAccounts());
@@ -322,6 +324,12 @@ export function AuthView({
         }
       } else onUnlocked(session);
     } catch (err) {
+      if (err instanceof BannedError) {
+        setPassword('');
+        resetPrepared();
+        onBanned?.(err.session);
+        return;
+      }
       if (err instanceof ApiError && err.code === 'totp_required') {
         setNeedTotp(true);
       } else {

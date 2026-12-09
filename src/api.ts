@@ -64,9 +64,27 @@ export class ApiError extends Error {
   constructor(
     readonly status: number,
     readonly code: string,
+    readonly data: Record<string, unknown> = {},
   ) {
     super(code);
   }
+}
+
+export interface BanMessage {
+  id: number;
+  fromSupport: boolean;
+  body: string;
+  at: string;
+}
+
+export interface BanInfo {
+  id: string;
+  message: string;
+  status: 'open' | 'final' | 'lifted';
+  allowBackup: boolean;
+  createdAt: string;
+  closedAt: string | null;
+  messages: BanMessage[];
 }
 
 export class UserError extends Error {}
@@ -133,7 +151,7 @@ async function request<T>(method: string, path: string, opts: { body?: unknown; 
     throw new ApiError(0, 'network_error');
   }
   const data = (await res.json().catch(() => ({}))) as { error?: string };
-  if (!res.ok) throw new ApiError(res.status, data.error ?? 'error');
+  if (!res.ok) throw new ApiError(res.status, data.error ?? 'error', data);
   return data as T;
 }
 
@@ -447,6 +465,8 @@ export const api = {
     request<{ ok: true }>('POST', '/api/2fa/disable', { token, body: { authHash, code } }),
 
   orgs: (token: T) => cached('orgs', () => request<OrgInfo[]>('GET', '/api/orgs', { token })),
+  ban: (token: T) => request<BanInfo>('GET', '/api/ban', { token }),
+  appealBan: (token: T, text: string) => request<{ ok: true }>('POST', '/api/ban/messages', { token, body: { text } }),
   createOrg: (token: T, body: { id: string; name: string; orgKey: string }) => request('POST', '/api/orgs', { token, body }),
   updateOrg: (token: T, orgId: string, body: { name?: string; require2fa?: boolean; requireApproval?: boolean; description?: string; website?: string; contactEmail?: string }) =>
     request('PATCH', `/api/orgs/${orgId}`, { token, body }),

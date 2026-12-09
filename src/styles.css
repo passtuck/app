@@ -5188,3 +5188,123 @@ button.promo-decline:hover:not(:disabled) {
 .desk-actions .pill {
   gap: 0.4rem;
 }
+
+.banned-card {
+  width: min(560px, 100%);
+}
+.banned-card .auth-brand h1 {
+  font-family: var(--font-display);
+  font-size: 1.6rem;
+  line-height: 1.15;
+}
+.ban-letter {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1.1rem 1.2rem;
+  border: 1px solid var(--line-strong);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--r-lg);
+  background: var(--raise);
+}
+.ban-letter header {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.ban-letter header > span:last-child {
+  display: grid;
+}
+.ban-letter header strong {
+  font-size: 0.9rem;
+}
+.ban-letter time {
+  font-size: 0.78rem;
+  color: var(--text-3);
+}
+.ban-letter-icon {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+.ban-letter-body {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.55;
+}
+.ban-letter footer {
+  color: var(--text-2);
+  font-size: 0.85rem;
+}
+.ban-thread {
+  display: grid;
+  gap: 0.6rem;
+  max-height: 340px;
+  overflow-y: auto;
+  padding: 0.2rem;
+}
+.ban-msg {
+  display: grid;
+  gap: 0.25rem;
+  max-width: 85%;
+  padding: 0.65rem 0.85rem;
+  border-radius: 16px;
+  background: var(--raise);
+  border: 1px solid var(--line);
+}
+.ban-msg.mine {
+  justify-self: end;
+  background: var(--accent-soft);
+  border-color: transparent;
+}
+.ban-msg p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.ban-msg-who {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--accent-text);
+}
+.ban-msg.mine .ban-msg-who {
+  color: var(--text-2);
+}
+.ban-msg time {
+  justify-self: end;
+  font-size: 0.72rem;
+  color: var(--text-3);
+}
+.ban-reply {
+  display: grid;
+  gap: 0.5rem;
+}
+.ban-reply label {
+  font-size: 0.85rem;
+  color: var(--text-2);
+}
+.ban-reply textarea {
+  width: 100%;
+  resize: none;
+}
+.ban-reply button.primary {
+  justify-self: end;
+  height: 38px;
+  padding: 0 1.2rem;
+}
+.ban-backup {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.9rem 1rem;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--r-lg);
+}
+.ban-backup p {
+  font-size: 0.85rem;
+  color: var(--text-2);
+}
