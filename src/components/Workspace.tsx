@@ -69,7 +69,7 @@ type Editor =
   | { kind: 'folder'; id?: string; name: string; groupId: string | null }
   | { kind: 'groupFrom'; folders: [string, string]; name: string };
 
-type Drag = { kind: 'folder'; id: string } | { kind: 'item'; id: string; from: string };
+type Drag = { kind: 'folder'; id: string } | { kind: 'item'; ids: string[]; from: string };
 
 const ORG_KEY = 'passtuck.org';
 
@@ -389,33 +389,51 @@ export function Workspace({ session, invite, onInviteHandled, onLock, onPassword
     }
   }
 
-  async function moveEntry(itemId: string, fromId: string, toId: string) {
+  async function moveEntries(itemIds: string[], fromId: string, toId: string) {
     const from = state?.projects.find((x) => x.id === fromId);
     const to = state?.projects.find((x) => x.id === toId);
-    const item = folderItems[fromId]?.find((x) => x.id === itemId);
-    if (!state || !from?.key || !to?.key || !item || fromId === toId) return;
-    try {
-      if (await moveItem(session, from, to, item)) {
-        setItemsVersion((v) => v + 1);
-        flash(t('chg.sent'));
-        return;
+    const items = itemIds.map((id) => folderItems[fromId]?.find((x) => x.id === id)).filter((x): x is DecryptedItem => !!x);
+    if (!state || !from?.key || !to?.key || items.length === 0 || fromId === toId) return;
+    const moved: string[] = [];
+    let pending = 0;
+    let failure: unknown = null;
+    for (const item of items) {
+      try {
+        if (await moveItem(session, from, to, item)) pending++;
+        else moved.push(item.id);
+      } catch (e) {
+        failure = e;
+        break;
       }
+    }
+    if (moved.length) {
       setFolderItems((prev) => {
-        const next = { ...prev, [fromId]: (prev[fromId] ?? []).filter((x) => x.id !== itemId) };
+        const next = { ...prev, [fromId]: (prev[fromId] ?? []).filter((x) => !moved.includes(x.id)) };
         delete next[toId];
         return next;
       });
       if (openFolders.has(toId)) {
         loadItems(session, to)
-          .then((items) => setFolderItems((prev) => ({ ...prev, [toId]: items })))
+          .then((list) => setFolderItems((prev) => ({ ...prev, [toId]: list })))
           .catch(() => {});
       }
-      setItemsVersion((v) => v + 1);
-      setView({ kind: 'project', id: toId, itemId });
-      flash(t('ws.itemMoved', { name: item.meta.name, folder: to.name }));
-    } catch (e) {
-      handleError(e);
     }
+    if (moved.length || pending) setItemsVersion((v) => v + 1);
+    if (failure) {
+      handleError(failure);
+      return;
+    }
+    if (pending && !moved.length) {
+      flash(t('chg.sent'));
+      return;
+    }
+    if (items.length === 1) {
+      setView({ kind: 'project', id: toId, itemId: items[0]!.id });
+      flash(t('ws.itemMoved', { name: items[0]!.meta.name, folder: to.name }));
+      return;
+    }
+    setView({ kind: 'project', id: toId });
+    flash(pending ? t('sel.movedPartly', { count: moved.length, pending, folder: to.name }) : t('sel.moved', { count: moved.length, folder: to.name }));
   }
 
   function dropFolderOnFolder(srcId: string, target: ProjectNode) {
@@ -448,7 +466,7 @@ export function Workspace({ session, invite, onInviteHandled, onLock, onPassword
         e.stopPropagation();
         const d = drag!;
         endDrag();
-        if (d.kind === 'item') moveEntry(d.id, d.from, p.id);
+        if (d.kind === 'item') moveEntries(d.ids, d.from, p.id);
         else dropFolderOnFolder(d.id, p);
       },
     };
@@ -639,9 +657,9 @@ export function Workspace({ session, invite, onInviteHandled, onLock, onPassword
           onItemsLoaded={(items) => storeItems(project.id, items)}
           reloadToken={itemsVersion}
           syncToken={syncVersion}
-          onItemDragStart={(itemId) => setDrag({ kind: 'item', id: itemId, from: project.id })}
+          onItemDragStart={(itemIds) => setDrag({ kind: 'item', ids: itemIds, from: project.id })}
           onItemDragEnd={endDrag}
-          onMoveItem={(itemId, toId) => moveEntry(itemId, project.id, toId)}
+          onMoveItems={(itemIds, toId) => moveEntries(itemIds, project.id, toId)}
           favorites={favorites}
           onToggleFavorite={toggleFavorite}
           onTag={searchTag}
@@ -753,13 +771,13 @@ export function Workspace({ session, invite, onInviteHandled, onLock, onPassword
               [...items].sort(byName).map((it) => (
                 <button
                   key={it.id}
-                  className={`tree-item${activeItem === it.id ? ' active' : ''}${drag?.kind === 'item' && drag.id === it.id ? ' dragging' : ''}`}
+                  className={`tree-item${activeItem === it.id ? ' active' : ''}${drag?.kind === 'item' && drag.ids.includes(it.id) ? ' dragging' : ''}`}
                   onClick={() => setView({ kind: 'project', id: p.id, itemId: it.id })}
                   draggable={canIn(p, 'delete')}
                   onDragStart={(e) => {
                     e.dataTransfer.setData('text/plain', it.meta.name);
                     e.dataTransfer.effectAllowed = 'move';
-                    setDrag({ kind: 'item', id: it.id, from: p.id });
+                    setDrag({ kind: 'item', ids: [it.id], from: p.id });
                   }}
                   onDragEnd={endDrag}
                   title={it.meta.name}

@@ -1,5 +1,5 @@
 import { itemSubtitle } from '../core/index.js';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type DragEvent, type MouseEvent } from 'react';
 import { api, errorMessage } from '../api';
 import type { Session } from '../session';
 import { byName, canIn, sealLabel, loadItems, revealSecret, saveItem, type DecryptedItem, type OrgState, type ProjectNode } from '../workspace';
@@ -28,9 +28,9 @@ interface Props {
   onItemsLoaded: (items: DecryptedItem[]) => void;
   reloadToken: number;
   syncToken: number;
-  onItemDragStart: (itemId: string) => void;
+  onItemDragStart: (itemIds: string[]) => void;
   onItemDragEnd: () => void;
-  onMoveItem: (itemId: string, toId: string) => void;
+  onMoveItems: (itemIds: string[], toId: string) => void;
   favorites: Set<string>;
   onToggleFavorite: (itemId: string) => void;
   onTag: (tag: string) => void;
@@ -57,7 +57,7 @@ export function ProjectView({
   syncToken,
   onItemDragStart,
   onItemDragEnd,
-  onMoveItem,
+  onMoveItems,
   favorites,
   onToggleFavorite,
   onTag,
@@ -71,6 +71,8 @@ export function ProjectView({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [dialog, setDialog] = useState<'access' | 'requests' | 'move' | null>(null);
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const anchor = useRef<string | null>(null);
   const canManage = canIn(project, 'manage');
   const canCreate = canIn(project, 'create');
   const canEdit = canIn(project, 'edit');
@@ -106,6 +108,72 @@ export function ProjectView({
 
   const selected = items?.find((i) => i.id === selectedId) ?? null;
   const moveTargets = state.projects.filter((p) => p.id !== project.id && p.key && canIn(p, 'create'));
+  const pickedList = visible.filter((i) => picked.has(i.id));
+  const multi = pickedList.length > 1;
+
+  useEffect(() => {
+    if (!items) return;
+    setPicked((prev) => {
+      const next = new Set([...prev].filter((id) => items.some((i) => i.id === id)));
+      return next.size === prev.size ? prev : next;
+    });
+  }, [items]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = document.activeElement as HTMLElement | null;
+      if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return;
+      if (editing || document.querySelector('.overlay')) return;
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'a' && visible.length > 0) {
+        e.preventDefault();
+        setPicked(new Set(visible.map((i) => i.id)));
+        anchor.current = visible[0]!.id;
+      } else if (e.key === 'Escape' && picked.size > 1) {
+        setPicked(new Set());
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [visible, editing, picked]);
+
+  function clickItem(e: MouseEvent, id: string) {
+    if (e.shiftKey && anchor.current) {
+      const a = visible.findIndex((i) => i.id === anchor.current);
+      const b = visible.findIndex((i) => i.id === id);
+      if (a >= 0 && b >= 0) {
+        const [from, to] = a < b ? [a, b] : [b, a];
+        setPicked(new Set(visible.slice(from, to + 1).map((i) => i.id)));
+        return;
+      }
+    }
+    if (e.ctrlKey || e.metaKey) {
+      const next = new Set(picked.size ? picked : selectedId ? [selectedId] : []);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      anchor.current = id;
+      setPicked(next);
+      return;
+    }
+    anchor.current = id;
+    setPicked(new Set([id]));
+    setSelectedId(id);
+    setEditing(null);
+  }
+
+  function dragItems(e: DragEvent, item: DecryptedItem) {
+    const ids = multi && picked.has(item.id) ? pickedList.map((i) => i.id) : [item.id];
+    e.dataTransfer.setData('text/plain', ids.length > 1 ? t('sel.count', { count: ids.length }) : item.meta.name);
+    e.dataTransfer.effectAllowed = 'move';
+    if (ids.length > 1) {
+      const ghost = document.createElement('div');
+      ghost.className = 'drag-ghost';
+      ghost.textContent = t('sel.count', { count: ids.length });
+      document.body.appendChild(ghost);
+      e.dataTransfer.setDragImage(ghost, 18, 18);
+      window.setTimeout(() => ghost.remove());
+    }
+    onItemDragStart(ids);
+  }
 
   useEffect(() => {
     if (items) onItemsLoaded(items);
@@ -187,7 +255,7 @@ export function ProjectView({
     }
   }
 
-  const showDetail = editing !== null || selected !== null;
+  const showDetail = editing !== null || selected !== null || multi;
 
   return (
     <div className={`project${showDetail ? ' show-detail' : ''}`}>
@@ -240,17 +308,12 @@ export function ProjectView({
             <button
               key={i.id}
               style={{ ['--i' as string]: Math.min(idx, 14) }}
-              className={`item${i.id === selectedId && !editing ? ' active' : ''}`}
-              onClick={() => {
-                setSelectedId(i.id);
-                setEditing(null);
-              }}
+              className={`item${multi ? (picked.has(i.id) ? ' picked' : '') : i.id === selectedId && !editing ? ' active' : ''}`}
+              aria-pressed={multi ? picked.has(i.id) : undefined}
+              onMouseDown={(e) => e.shiftKey && e.preventDefault()}
+              onClick={(e) => clickItem(e, i.id)}
               draggable={canDelete}
-              onDragStart={(e) => {
-                e.dataTransfer.setData('text/plain', i.meta.name);
-                e.dataTransfer.effectAllowed = 'move';
-                onItemDragStart(i.id);
-              }}
+              onDragStart={(e) => dragItems(e, i)}
               onDragEnd={onItemDragEnd}
             >
               <EntryIcon meta={i.meta} />
@@ -287,7 +350,28 @@ export function ProjectView({
             </button>
           </div>
         )}
-        {editing ? (
+        {multi && !editing ? (
+          <div className="empty big multi-pick">
+            <span className="multi-stack" aria-hidden="true">
+              {pickedList.slice(0, 3).map((i) => (
+                <EntryIcon key={i.id} meta={i.meta} />
+              ))}
+            </span>
+            <h2>{t('sel.count', { count: pickedList.length })}</h2>
+            <p>{canDelete ? t('sel.hint') : t('sel.hintRead')}</p>
+            <div className="empty-actions">
+              {canDelete && moveTargets.length > 0 && (
+                <button className="primary" onClick={() => setDialog('move')}>
+                  <Icon name="folder" size={16} /> {t('sel.move')}
+                </button>
+              )}
+              <button className="pill" onClick={() => setPicked(new Set())}>
+                {t('sel.clear')}
+              </button>
+            </div>
+            <p className="note small multi-keys">{t('sel.keys')}</p>
+          </div>
+        ) : editing ? (
           <ItemEditor
             key={editing.value.id}
             initial={editing.value}
@@ -357,14 +441,16 @@ export function ProjectView({
         )}
       </section>
 
-      {dialog === 'move' && selected && (
+      {dialog === 'move' && (multi || selected) && (
         <MoveDialog
-          name={selected.meta.name}
+          title={multi ? t('sel.moveTitle', { count: pickedList.length }) : t('item.moveTitle', { name: selected!.meta.name })}
           folders={moveTargets}
           onClose={() => setDialog(null)}
           onMove={(toId) => {
             setDialog(null);
-            onMoveItem(selected.id, toId);
+            const ids = multi ? pickedList.map((i) => i.id) : [selected!.id];
+            setPicked(new Set());
+            onMoveItems(ids, toId);
           }}
         />
       )}
@@ -396,19 +482,19 @@ export function ProjectView({
 }
 
 function MoveDialog({
-  name,
+  title,
   folders,
   onClose,
   onMove,
 }: {
-  name: string;
+  title: string;
   folders: ProjectNode[];
   onClose: () => void;
   onMove: (toId: string) => void;
 }) {
   const [to, setTo] = useState(folders[0]?.id ?? '');
   return (
-    <Dialog title={t('item.moveTitle', { name })} onClose={onClose}>
+    <Dialog title={title} onClose={onClose}>
       <form
         className="stack"
         onSubmit={(e) => {

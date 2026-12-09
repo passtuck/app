@@ -1095,4 +1095,13 @@ export const en: Dict = {
   'ban.statusOpen': "Under review — you can reply to the letter",
   'ban.statusFinal': "The decision is final",
   'ban.chatClosed': "The conversation is closed.",
+  'sel.count': "{count} entries selected",
+  'sel.hint': "Drag them onto a folder in the sidebar or use the button below.",
+  'sel.hintRead': "You don’t have permission to move entries out of this folder.",
+  'sel.move': "Move to folder",
+  'sel.clear': "Clear selection",
+  'sel.keys': "Ctrl + click to add or remove, Shift + click for a range, Ctrl + A for all, Esc to cancel.",
+  'sel.moveTitle': "Move {count} entries",
+  'sel.moved': "Moved {count} entries to “{folder}”",
+  'sel.movedPartly': "Moved {count}, {pending} awaiting approval → “{folder}”",
 };
