@@ -22,6 +22,7 @@ import { Dialog } from './Dialog';
 import type { UnlockMethod } from '../persist';
 import { currentUnlockMethod, passkeySupported, setUnlockMethod } from '../unlock';
 import { inTelegram } from '../telegram';
+import { clearSecurityTab, peekSecurityTab, startTour, type SecurityTab } from '../tour';
 
 export type Section = 'profile' | 'security' | 'appearance' | 'desktop' | 'team' | 'import';
 
@@ -311,6 +312,18 @@ function ProfileSection({ session, version, onChanged }: { session: Session; ver
       </div>
       <Sub>{t('tg.title')}</Sub>
       <TelegramBlock session={session} />
+      <Sub>{t('tour.setTitle')}</Sub>
+      <div className="gh-box">
+        <div className="gh-box-row">
+          <div className="gh-box-text">
+            <span className="gh-box-title">{t('tour.setName')}</span>
+            <span className="gh-note">{t('tour.setHint')}</span>
+          </div>
+          <button className="pill" onClick={startTour}>
+            {t('tour.setStart')}
+          </button>
+        </div>
+      </div>
     </>
   );
 }
@@ -385,6 +398,12 @@ function TwoFactorBlock({ session, onOrgChanged }: { session: Session; onOrgChan
     run(async () => setTfa((await api.me(session.token)).twoFactorEnabled));
   }, [session]);
 
+  useEffect(() => {
+    const onSetup = () => setMode((m) => (m === 'idle' ? 'setup' : m));
+    window.addEventListener('passtuck:tfa-setup', onSetup);
+    return () => window.removeEventListener('passtuck:tfa-setup', onSetup);
+  }, []);
+
   const disable = (e: FormEvent) => {
     e.preventDefault();
     return run(async () => {
@@ -401,7 +420,7 @@ function TwoFactorBlock({ session, onOrgChanged }: { session: Session; onOrgChan
 
   return (
     <>
-      <div className="gh-box">
+      <div className="gh-box" data-tour="tfa">
         <div className="gh-box-row">
           <div className="gh-box-text">
             <span className="gh-box-title">
@@ -480,10 +499,19 @@ function TwoFactorBlock({ session, onOrgChanged }: { session: Session; onOrgChan
   );
 }
 
-type SecurityTab = 'password' | 'unlock' | 'login' | 'recovery' | 'sessions';
+
 
 function SecuritySection({ session, onOrgChanged, onPasswordChanged }: { session: Session; onOrgChanged: () => void; onPasswordChanged: () => void }) {
-  const [tab, setTab] = useState<SecurityTab>('password');
+  const [tab, setTab] = useState<SecurityTab>(() => peekSecurityTab() ?? 'password');
+  useEffect(() => {
+    clearSecurityTab();
+    const onTab = (e: Event) => {
+      clearSecurityTab();
+      setTab((e as CustomEvent<SecurityTab>).detail);
+    };
+    window.addEventListener('passtuck:security-tab', onTab);
+    return () => window.removeEventListener('passtuck:security-tab', onTab);
+  }, []);
   const tabs: { id: SecurityTab; icon: IconName; label: Parameters<typeof t>[0] }[] = [
     { id: 'password', icon: 'key', label: 'sec.tabPassword' },
     { id: 'unlock', icon: 'lock', label: 'sec.tabUnlock' },
@@ -1228,7 +1256,7 @@ export function SettingsPage(props: Props) {
           {state && (
             <>
               <span className="gh-nav-group">{state!.org.name}</span>
-              <button className={section === 'import' ? 'active' : ''} onClick={() => setSection('import')}>
+              <button data-tour="import" className={section === 'import' ? 'active' : ''} onClick={() => setSection('import')}>
                 <Icon name="upload" size={16} />
                 {t('set.nav.data')}
               </button>

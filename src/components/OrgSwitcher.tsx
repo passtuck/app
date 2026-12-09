@@ -34,7 +34,7 @@ export function OrgSwitcher({
   if (!current) return null;
 
   return (
-    <div className="org-switcher" ref={box}>
+    <div className="org-switcher" data-tour="org" ref={box}>
       <button
         className={`nav-item org-current${open ? ' open' : ''}`}
         onClick={() => setOpen(!open)}

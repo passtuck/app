@@ -47,6 +47,8 @@ import { SettingsPage } from './SettingsPage';
 import { EntryIcon } from './CardVisual';
 import { TeamView } from './TeamView';
 import { TwoFactorSetup } from './TwoFactorSetup';
+import { Tour } from './Tour';
+import { clearTour, tourPending } from '../tour';
 import { UserAvatar } from './UserAvatar';
 import { Select } from './Select';
 import { leaveAuth, navigate, parseRoute, routePath, usePath } from '../route';
@@ -113,6 +115,23 @@ export function Workspace({ session, invite, onInviteHandled, onLock, onPassword
   const [editor, setEditor] = useState<Editor | null>(null);
   const [showIcons, setShowIcons] = useState(getShowIcons);
   const [avatarVersion, setAvatarVersion] = useState<number | null>(null);
+  const [twoFactor, setTwoFactor] = useState<boolean | null>(null);
+  const [tour, setTour] = useState(() => tourPending(session.userId));
+
+  useEffect(() => {
+    const onTour = () => setTour(true);
+    const onTfa = () =>
+      api
+        .me(session.token)
+        .then((me) => setTwoFactor(me.twoFactorEnabled))
+        .catch(() => {});
+    window.addEventListener('passtuck:tour', onTour);
+    window.addEventListener('passtuck:tfa-changed', onTfa);
+    return () => {
+      window.removeEventListener('passtuck:tour', onTour);
+      window.removeEventListener('passtuck:tfa-changed', onTfa);
+    };
+  }, [session.token]);
   const [openFolders, setOpenFolders] = useState<Set<string>>(new Set());
   const [folderItems, setFolderItems] = useState<Record<string, DecryptedItem[]>>({});
   const [drag, setDrag] = useState<Drag | null>(null);
@@ -175,7 +194,10 @@ export function Workspace({ session, invite, onInviteHandled, onLock, onPassword
       }
       api
         .me(session.token)
-        .then((me) => setAvatarVersion(me.avatarVersion))
+        .then((me) => {
+          setAvatarVersion(me.avatarVersion);
+          setTwoFactor(me.twoFactorEnabled);
+        })
         .catch(() => {});
       await reloadOrgs(prefer);
     })().catch(handleError);
@@ -831,7 +853,7 @@ export function Workspace({ session, invite, onInviteHandled, onLock, onPassword
             </div>
 
             {state && (
-              <div className="side-search">
+              <div className="side-search" data-tour="search">
                 <Icon name="search" size={15} />
                 <input
                   ref={searchRef}
@@ -862,6 +884,7 @@ export function Workspace({ session, invite, onInviteHandled, onLock, onPassword
               <nav
               className={`tree${drag ? ` drag-active drag-${drag.kind}` : ''}${dropTarget === '__root' ? ' drop-target' : ''}`}
               aria-label={t('ws.folders')}
+              data-tour="tree"
               {...dropProps('__root')}
               onDragLeave={(e) => {
                 if (!e.currentTarget.contains(e.relatedTarget as Node)) setDropTarget(null);
@@ -871,10 +894,10 @@ export function Workspace({ session, invite, onInviteHandled, onLock, onPassword
                   <span>{t('ws.folders')}</span>
                   {canCreateFolders && (
                     <span className="tree-head-actions">
-                      <button className="icon-btn" title={t('ws.newGroup')} onClick={() => setEditor({ kind: 'group', name: '' })}>
+                      <button className="icon-btn" data-tour="new-group" title={t('ws.newGroup')} onClick={() => setEditor({ kind: 'group', name: '' })}>
                         <Icon name="group" size={16} />
                       </button>
-                      <button className="icon-btn" title={t('ws.newFolder')} onClick={() => setEditor({ kind: 'folder', name: '', groupId: null })}>
+                      <button className="icon-btn" data-tour="new-folder" title={t('ws.newFolder')} onClick={() => setEditor({ kind: 'folder', name: '', groupId: null })}>
                         <Icon name="folder" size={16} />
                       </button>
                     </span>
@@ -882,7 +905,7 @@ export function Workspace({ session, invite, onInviteHandled, onLock, onPassword
                 </div>
 
                 <div className="tree-row">
-                  <button className={`tree-project tree-fav${view.kind === 'favorites' ? ' active' : ''}`} onClick={() => setView({ kind: 'favorites' })}>
+                  <button data-tour="favorites" className={`tree-project tree-fav${view.kind === 'favorites' ? ' active' : ''}`} onClick={() => setView({ kind: 'favorites' })}>
                     <Icon name="star" size={15} />
                     <span className="tree-label">{t('fav.title')}</span>
                     {favorites.size > 0 && <span className="tree-count">{favorites.size}</span>}
@@ -956,7 +979,7 @@ export function Workspace({ session, invite, onInviteHandled, onLock, onPassword
                 <OrgSwitcher orgs={orgs} current={org} onSelect={setOrgId} onCreate={() => setEditor({ kind: 'org' })} />
               )}
               {state && showTeam && (
-                <button className={`nav-item${view.kind === 'team' ? ' active' : ''}`} onClick={() => setView({ kind: 'team' })}>
+                <button data-tour="team" className={`nav-item${view.kind === 'team' ? ' active' : ''}`} onClick={() => setView({ kind: 'team' })}>
                   <Icon name="users" />
                   <span className="nav-label">{t('ws.team')}</span>
                 </button>
@@ -969,25 +992,25 @@ export function Workspace({ session, invite, onInviteHandled, onLock, onPassword
                 </button>
               )}
               {state && (
-                <button className={`nav-item${view.kind === 'report' ? ' active' : ''}`} onClick={() => setView({ kind: 'report' })}>
+                <button data-tour="report" className={`nav-item${view.kind === 'report' ? ' active' : ''}`} onClick={() => setView({ kind: 'report' })}>
                   <Icon name="shield" />
                   <span className="nav-label">{t('rep.nav')}</span>
                 </button>
               )}
               {state && (
-                <button className={`nav-item${view.kind === 'trash' ? ' active' : ''}`} onClick={() => setView({ kind: 'trash' })}>
+                <button data-tour="trash" className={`nav-item${view.kind === 'trash' ? ' active' : ''}`} onClick={() => setView({ kind: 'trash' })}>
                   <Icon name="trash" />
                   <span className="nav-label">{t('ws.trash')}</span>
                 </button>
               )}
               {state && showLog && (
-                <button className={`nav-item${view.kind === 'log' ? ' active' : ''}`} onClick={() => setView({ kind: 'log' })}>
+                <button data-tour="log" className={`nav-item${view.kind === 'log' ? ' active' : ''}`} onClick={() => setView({ kind: 'log' })}>
                   <Icon name="list" />
                   <span className="nav-label">{t('ws.log')}</span>
                 </button>
               )}
               <PromoBadge session={session} />
-              <div className="account-row">
+              <div className="account-row" data-tour="account">
                 <AccountMenu session={session} avatarVersion={avatarVersion} onSwitch={onSwitchAccount} openAccounts={openAccounts} plan={org?.plan} />
                 <button
                   className={`icon-btn${view.kind === 'settings' ? ' active' : ''}`}
@@ -997,7 +1020,7 @@ export function Workspace({ session, invite, onInviteHandled, onLock, onPassword
                 >
                   <Icon name="settings" />
                 </button>
-                <button className="icon-btn" onClick={onLock} title={t('ws.lock')} aria-label={t('ws.lock')}>
+                <button className="icon-btn" data-tour="lock" onClick={onLock} title={t('ws.lock')} aria-label={t('ws.lock')}>
                   <Icon name="lock" />
                 </button>
               </div>
@@ -1017,6 +1040,19 @@ export function Workspace({ session, invite, onInviteHandled, onLock, onPassword
           </main>
 
           {toast && <div className="toast">{toast}</div>}
+          {tour && state && twoFactor !== null && (
+            <Tour
+              twoFactor={twoFactor}
+              onNavigate={(place) => {
+                if (place === 'home') setView({ kind: 'home' });
+                else setView({ kind: 'settings', section: place });
+              }}
+              onClose={() => {
+                clearTour();
+                setTour(false);
+              }}
+            />
+          )}
           {groupAccess && state && (
             <AccessDialog
               session={session}

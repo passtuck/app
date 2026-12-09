@@ -2,6 +2,7 @@ import { createRecoveryKit, exportUserKeyRaw } from '../core/index.js';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { api, apiBase, ApiError, UserError, errorMessage } from '../api';
 import { APP_NAME, MIN_MASTER_PASSWORD } from '../config';
+import { markTour } from '../tour';
 import { t } from '../i18n';
 import { deleteUnlock, forgetAccount, getUnlock, rememberedAccounts, rememberedEmail, rememberEmail, type UnlockRecord } from '../persist';
 import { unlockWithDevice } from '../unlock';
@@ -312,6 +313,7 @@ export function AuthView({
       setPassword('');
       prepared.current = null;
       if (registering) {
+        markTour(session.userId);
         try {
           setBusy(t('rk.busy'));
           const raw = await exportUserKeyRaw(prep.encKey, session.protectedKey);
