@@ -10,7 +10,7 @@ import { Workspace } from './components/Workspace';
 import { APP_NAME, AUTO_LOCK_MS } from './config';
 import { useAutoLockMinutes } from './autolock';
 import { useActivity, useIdleTimer } from './hooks';
-import { clearSession, loadOtherSessions, loadSession, rememberEmail, saveSession } from './persist';
+import { clearSession, loadBannedSession, loadOtherSessions, loadSession, rememberEmail, saveBannedSession, saveSession } from './persist';
 import { currentUnlockMethod } from './unlock';
 import type { Session } from './session';
 import { getLocale, isLocale, localeFromSite, setLocale, t, useLocale, type Key } from './i18n';
@@ -59,7 +59,8 @@ export function App() {
 
   useEffect(() => {
     if (!restoring) return;
-    Promise.all([loadSession(), loadOtherSessions()]).then(([s, rest]) => {
+    Promise.all([loadSession(), loadOtherSessions(), loadBannedSession()]).then(([s, rest, b]) => {
+      if (b && !s) setBanned(b);
       if (s) {
         setSession(s);
         setOthers(rest.filter((o) => o.email !== s.email));
@@ -90,6 +91,10 @@ export function App() {
   }, [session, authIntent.n]);
 
   const ttl = noLock ? 30 * 24 * 3600_000 : AUTO_LOCK_MS;
+
+  useEffect(() => {
+    if (banned) void saveBannedSession(banned);
+  }, [banned]);
 
   useEffect(() => {
     if (session) void saveSession(session, others, ttl);
@@ -188,7 +193,13 @@ export function App() {
       {window.desktop && <TitleBar />}
       <div className="app-body">
         {banned && !session ? (
-          <BannedView session={banned} onExit={() => setBanned(null)} />
+          <BannedView
+            session={banned}
+            onExit={() => {
+              setBanned(null);
+              void clearSession();
+            }}
+          />
         ) : session ? (
           <Workspace
             key={session.userId}

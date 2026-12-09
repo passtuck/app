@@ -644,7 +644,7 @@ const KNOWN = new Set([
   'change_decided',
 ]);
 
-export type ServerEvent = { type: 'orgs' } | { type: 'org'; orgId: string } | { type: 'sessions' } | { type: 'favorites' };
+export type ServerEvent = { type: 'orgs' } | { type: 'org'; orgId: string } | { type: 'sessions' } | { type: 'favorites' } | { type: 'ban' };
 
 export function subscribeEvents(token: T, onEvent: (e: ServerEvent) => void, onReconnect: () => void): () => void {
   let stopped = false;

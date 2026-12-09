@@ -1,11 +1,10 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { api, ApiError, errorMessage, type BanInfo, type OrgInfo } from '../api';
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { api, ApiError, errorMessage, subscribeEvents, type BanInfo, type OrgInfo } from '../api';
 import { APP_NAME } from '../config';
 import { fmtDate, fmtDateTime, t } from '../i18n';
 import type { Session } from '../session';
 import { loadOrg, type OrgState } from '../workspace';
 import { AuthScenery } from './AuthScenery';
-import { AutoTextarea } from './AutoTextarea';
 import { Wordmark } from './Brand';
 import { Dialog } from './Dialog';
 import { ExportSection } from './ExportSection';
@@ -13,7 +12,7 @@ import { Icon } from './Icon';
 import { LanguagePicker } from './LanguagePicker';
 import { Select } from './Select';
 
-const POLL_MS = 15_000;
+const POLL_MS = 60_000;
 const MAX_MESSAGE = 2000;
 
 export function BannedView({ session, onExit }: { session: Session; onExit: () => void }) {
@@ -37,9 +36,17 @@ export function BannedView({ session, onExit }: { session: Session; onExit: () =
         });
     load();
     const timer = window.setInterval(load, POLL_MS);
+    const stop = subscribeEvents(
+      session.token,
+      (e) => {
+        if (e.type === 'ban' || e.type === 'sessions') load();
+      },
+      load,
+    );
     return () => {
       alive = false;
       window.clearInterval(timer);
+      stop();
     };
   }, [session.token]);
 
@@ -47,7 +54,7 @@ export function BannedView({ session, onExit }: { session: Session; onExit: () =
     threadEnd.current?.scrollIntoView({ block: 'nearest' });
   }, [ban?.messages.length]);
 
-  async function send(e: FormEvent) {
+  async function send(e: FormEvent | KeyboardEvent) {
     e.preventDefault();
     const body = text.trim();
     if (!body) return;
@@ -69,86 +76,96 @@ export function BannedView({ session, onExit }: { session: Session; onExit: () =
     onExit();
   }
 
+  const open = ban?.status === 'open';
+
   return (
     <main className="auth banned">
       <AuthScenery />
-      <div className="card auth-card banned-card">
+      <div className="card banned-card">
         <LanguagePicker />
-        <div className="auth-brand">
-          <Wordmark height={30} title={APP_NAME} />
+        <header className="banned-head">
+          <Wordmark height={48} title={APP_NAME} />
           <h1>{t('ban.title')}</h1>
           <p>{t('ban.lead', { email: session.email })}</p>
-        </div>
+        </header>
 
         {!ban ? (
-          error ? <p className="error">{error}</p> : <p className="empty small">{t('common.loading')}</p>
+          error ? <p className="error">{error}</p> : <p className="banned-loading">{t('common.loading')}</p>
         ) : (
           <>
-            <article className="ban-letter" aria-label={t('ban.letterTitle')}>
-              <header>
-                <span className="ban-letter-icon" aria-hidden="true">
-                  <Icon name="shield" size={16} />
-                </span>
-                <span>
-                  <strong>{t('ban.letterTitle')}</strong>
-                  <time dateTime={ban.createdAt}>{fmtDate(ban.createdAt)}</time>
-                </span>
-              </header>
-              <p className="ban-letter-body">{ban.message || t('ban.defaultLetter')}</p>
-              <footer>{t('ban.signature')}</footer>
-            </article>
-
-            {ban.messages.length > 0 && (
-              <div className="ban-thread" aria-live="polite">
-                {ban.messages.map((m) => (
-                  <div key={m.id} className={`ban-msg ${m.fromSupport ? 'support' : 'mine'}`}>
-                    <span className="ban-msg-who">{m.fromSupport ? t('ban.support') : t('ban.you')}</span>
-                    <p>{m.body}</p>
-                    <time dateTime={m.at}>{fmtDateTime(m.at)}</time>
-                  </div>
-                ))}
-                <div ref={threadEnd} />
+            <section className="banned-section" aria-labelledby="ban-letter-title">
+              <div className="banned-section-head">
+                <h2 id="ban-letter-title">{t('ban.letterTitle')}</h2>
+                <time dateTime={ban.createdAt}>{fmtDate(ban.createdAt)}</time>
               </div>
-            )}
+              <article className="ban-letter">
+                <p className="ban-letter-body">{ban.message || t('ban.defaultLetter')}</p>
+                <footer>{t('ban.signature')}</footer>
+              </article>
+            </section>
 
-            {ban.status === 'open' ? (
-              <form className="ban-reply" onSubmit={send}>
-                <label htmlFor="ban-reply">{ban.messages.some((m) => !m.fromSupport) ? t('ban.replyMore') : t('ban.replyLabel')}</label>
-                <AutoTextarea
-                  id="ban-reply"
-                  minRows={3}
-                  maxLength={MAX_MESSAGE}
-                  value={text}
-                  placeholder={t('ban.replyPh')}
-                  onChange={(e) => setText(e.target.value)}
-                />
-                <button className="primary" type="submit" disabled={sending || !text.trim()}>
-                  {sending ? t('ban.sending') : t('ban.send')}
-                </button>
-              </form>
-            ) : (
-              <p className="callout warn">{t('ban.final')}</p>
-            )}
-
-            {error && <p className="error">{error}</p>}
+            <section className="banned-section" aria-labelledby="ban-chat-title">
+              <div className="banned-section-head">
+                <h2 id="ban-chat-title">{t('ban.chatTitle')}</h2>
+              </div>
+              <div className="ban-chat">
+                <div className="ban-thread" aria-live="polite">
+                  {ban.messages.length === 0 ? (
+                    <p className="ban-thread-empty">{open ? t('ban.chatEmpty') : t('ban.chatEmptyClosed')}</p>
+                  ) : (
+                    ban.messages.map((m) => (
+                      <div key={m.id} className={`ban-msg ${m.fromSupport ? 'support' : 'mine'}`}>
+                        <span className="ban-msg-who">{m.fromSupport ? t('ban.support') : t('ban.you')}</span>
+                        <p>{m.body}</p>
+                        <time dateTime={m.at}>{fmtDateTime(m.at)}</time>
+                      </div>
+                    ))
+                  )}
+                  <div ref={threadEnd} />
+                </div>
+                {open ? (
+                  <form className="ban-composer" onSubmit={send}>
+                    <textarea
+                      id="ban-reply"
+                      rows={3}
+                      maxLength={MAX_MESSAGE}
+                      value={text}
+                      placeholder={t('ban.replyPh')}
+                      aria-label={t('ban.replyLabel')}
+                      onChange={(e) => setText(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) send(e);
+                      }}
+                    />
+                    <div className="ban-composer-foot">
+                      <span>{t('ban.replyHint')}</span>
+                      <button className="primary" type="submit" disabled={sending || !text.trim()}>
+                        {sending ? t('ban.sending') : t('ban.send')}
+                      </button>
+                    </div>
+                  </form>
+                ) : (
+                  <p className="ban-closed">{t('ban.final')}</p>
+                )}
+              </div>
+              {error && <p className="error">{error}</p>}
+            </section>
 
             {ban.allowBackup && (
-              <section className="ban-backup">
-                <div>
-                  <strong>{t('ban.backupTitle')}</strong>
-                  <p>{t('ban.backupText')}</p>
+              <section className="banned-section" aria-labelledby="ban-backup-title">
+                <div className="banned-section-head">
+                  <h2 id="ban-backup-title">{t('ban.backupTitle')}</h2>
                 </div>
-                {!backup && (
-                  <button type="button" className="pill" onClick={() => setBackup(true)}>
-                    <Icon name="download" size={15} /> {t('ban.backupOpen')}
-                  </button>
-                )}
+                <p className="banned-note">{t('ban.backupText')}</p>
+                <button type="button" className="banned-wide banned-backup" onClick={() => setBackup(true)}>
+                  <Icon name="download" size={16} /> {t('ban.backupOpen')}
+                </button>
               </section>
             )}
           </>
         )}
 
-        <button type="button" className="link auth-switch" onClick={exit}>
+        <button type="button" className="banned-wide banned-exit" onClick={exit}>
           {t('ban.exit')}
         </button>
       </div>

@@ -1070,7 +1070,7 @@ export const en: Dict = {
   'err.own_role': 'Only the workspace owner can change your own role',
   'ban.title': "Oops… Looks like you’ve been blocked",
   'ban.lead': "Passtuck support has blocked {email}. Your data is safe — the letter below explains why.",
-  'ban.letterTitle': "Official letter from Passtuck support",
+  'ban.letterTitle': "Letter from support",
   'ban.defaultLetter': "Your account has been blocked by our support team. Write to us below and we’ll explain the reason and review your request.",
   'ban.signature': "— Passtuck support team",
   'ban.support': "Passtuck support",
@@ -1087,4 +1087,8 @@ export const en: Dict = {
   'ban.backupEmpty': "There are no workspaces to download entries from.",
   'ban.backupTeam': "Workspace",
   'ban.exit': "Sign out",
+  'ban.chatTitle': "Conversation with support",
+  'ban.chatEmpty': "No messages yet. Write below — the reply will appear here.",
+  'ban.chatEmptyClosed': "There were no messages.",
+  'ban.replyHint': "Ctrl + Enter to send",
 };

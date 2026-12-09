@@ -288,7 +288,7 @@ export function Workspace({ session, invite, onInviteHandled, onLock, onPassword
             api.me(session.token).catch((err) => {
               if (err instanceof ApiError && err.status === 401) cur.onLock();
             });
-          else if (e.orgId === cur.orgId) {
+          else if (e.type === 'org' && e.orgId === cur.orgId) {
             cur.reloadOrgs().catch(() => {});
             setSyncVersion((v) => v + 1);
           }

@@ -5190,83 +5190,135 @@ button.promo-decline:hover:not(:disabled) {
 }
 
 .banned-card {
-  width: min(560px, 100%);
+  position: relative;
+  width: min(600px, 100%);
+  min-width: 0;
+  display: grid;
+  gap: 1.75rem;
+  padding: 2.25rem 2rem 2rem;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--r-xl);
+  animation: fade-up 0.35s var(--ease);
 }
-.banned-card .auth-brand h1 {
+.banned-card > * {
+  min-width: 0;
+}
+.banned-head {
+  display: grid;
+  justify-items: center;
+  gap: 0.6rem;
+  text-align: center;
+}
+.banned-head .brand-word {
+  margin-bottom: 0.75rem;
+}
+.banned-head h1 {
   font-family: var(--font-display);
-  font-size: 1.6rem;
-  line-height: 1.15;
+  font-size: clamp(1.75rem, 5vw, 2.25rem);
+  font-weight: 900;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+}
+.banned-head p {
+  max-width: 44ch;
+  color: var(--text-2);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.banned-loading {
+  text-align: center;
+  color: var(--text-3);
+}
+.banned-section {
+  display: grid;
+  gap: 0.75rem;
+}
+.banned-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.banned-section-head h2 {
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-2);
+}
+.banned-section-head time {
+  flex: none;
+  font-size: 0.8rem;
+  color: var(--text-3);
 }
 .ban-letter {
   display: grid;
-  gap: 0.75rem;
-  padding: 1.1rem 1.2rem;
-  border: 1px solid var(--line-strong);
-  border-left: 3px solid var(--accent);
+  gap: 1rem;
+  padding: 1.25rem 1.35rem;
+  border: 1px solid var(--line);
   border-radius: var(--r-lg);
   background: var(--raise);
 }
-.ban-letter header {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-}
-.ban-letter header > span:last-child {
-  display: grid;
-}
-.ban-letter header strong {
-  font-size: 0.9rem;
-}
-.ban-letter time {
-  font-size: 0.78rem;
-  color: var(--text-3);
-}
-.ban-letter-icon {
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  border-radius: 10px;
-  background: var(--accent-soft);
-  color: var(--accent-text);
-}
 .ban-letter-body {
+  max-height: 320px;
+  overflow-y: auto;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  line-height: 1.55;
+  line-height: 1.6;
 }
 .ban-letter footer {
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--line);
   color: var(--text-2);
-  font-size: 0.85rem;
+  font-size: 0.875rem;
+}
+.ban-chat {
+  display: grid;
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  overflow: hidden;
 }
 .ban-thread {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 0.6rem;
-  max-height: 340px;
+  height: 260px;
+  padding: 1rem;
   overflow-y: auto;
-  padding: 0.2rem;
+  overscroll-behavior: contain;
+  background: var(--chrome);
+}
+.ban-thread-empty {
+  margin: auto;
+  max-width: 32ch;
+  text-align: center;
+  font-size: 0.875rem;
+  color: var(--text-3);
 }
 .ban-msg {
   display: grid;
   gap: 0.25rem;
-  max-width: 85%;
-  padding: 0.65rem 0.85rem;
-  border-radius: 16px;
-  background: var(--raise);
+  max-width: 82%;
+  padding: 0.6rem 0.8rem;
+  border-radius: 14px;
   border: 1px solid var(--line);
+  background: var(--panel);
+  align-self: flex-start;
 }
 .ban-msg.mine {
-  justify-self: end;
-  background: var(--accent-soft);
+  align-self: flex-end;
   border-color: transparent;
+  background: var(--accent-soft);
 }
 .ban-msg p {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+  line-height: 1.45;
 }
 .ban-msg-who {
   font-size: 0.75rem;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--accent-text);
 }
 .ban-msg.mine .ban-msg-who {
@@ -5277,34 +5329,101 @@ button.promo-decline:hover:not(:disabled) {
   font-size: 0.72rem;
   color: var(--text-3);
 }
-.ban-reply {
+.ban-composer {
   display: grid;
-  gap: 0.5rem;
+  border-top: 1px solid var(--line);
+  background: var(--panel);
 }
-.ban-reply label {
-  font-size: 0.85rem;
-  color: var(--text-2);
-}
-.ban-reply textarea {
+.ban-composer textarea {
   width: 100%;
+  height: 92px;
+  padding: 0.85rem 1rem;
+  border: none;
+  border-radius: 0;
+  background: transparent;
   resize: none;
+  overflow-y: auto;
+  line-height: 1.5;
 }
-.ban-reply button.primary {
-  justify-self: end;
-  height: 38px;
-  padding: 0 1.2rem;
+.ban-composer textarea:focus {
+  outline: none;
+  box-shadow: none;
 }
-.ban-backup {
+.ban-chat:focus-within {
+  border-color: var(--accent);
+}
+.ban-composer-foot {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  padding: 0.9rem 1rem;
-  border: 1px dashed var(--line-strong);
-  border-radius: var(--r-lg);
+  padding: 0 0.6rem 0.6rem 1rem;
 }
-.ban-backup p {
-  font-size: 0.85rem;
+.ban-composer-foot span {
+  font-size: 0.75rem;
+  color: var(--text-3);
+}
+.ban-composer-foot button.primary {
+  height: 36px;
+  padding: 0 1.25rem;
+}
+.ban-closed {
+  padding: 0.85rem 1rem;
+  border-top: 1px solid var(--line);
+  background: var(--warn-soft);
+  color: var(--text);
+  font-size: 0.875rem;
+}
+.banned-note {
   color: var(--text-2);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+.banned-wide {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  width: 100%;
+  height: 48px;
+  border-radius: 14px;
+  font-weight: 600;
+}
+.banned-backup {
+  border: 1px solid var(--line-strong);
+  background: var(--raise);
+  color: var(--text);
+}
+.banned-backup:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+.banned-exit {
+  border: 1px solid var(--line-strong);
+  background: #14121d;
+  color: #ffffff;
+}
+:root[data-theme='light'] .banned-exit {
+  border-color: transparent;
+  background: #14121d;
+}
+.banned-exit:hover:not(:disabled) {
+  opacity: 0.88;
+}
+@media (max-width: 560px) {
+  .banned-card {
+    gap: 1.5rem;
+    padding: 1.75rem 1.1rem 1.25rem;
+  }
+  .ban-thread {
+    height: 220px;
+  }
+  .ban-msg {
+    max-width: 92%;
+  }
+  .ban-composer-foot span {
+    display: none;
+  }
+  .ban-composer-foot {
+    justify-content: flex-end;
+  }
 }

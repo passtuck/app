@@ -11,6 +11,7 @@ interface Entry {
   session: Session;
   others?: Session[];
   expiresAt: number;
+  banned?: boolean;
 }
 
 function open(): Promise<IDBDatabase> {
@@ -73,7 +74,27 @@ export async function loadSession(): Promise<Session | null> {
     const id = tabId(false);
     if (!id) return null;
     const entry = await tx<Entry>('readonly', (s) => s.get(id) as IDBRequest<Entry>);
-    return entry && entry.expiresAt > Date.now() ? entry.session : null;
+    return entry && !entry.banned && entry.expiresAt > Date.now() ? entry.session : null;
+  } catch {
+    return null;
+  }
+}
+
+export const BANNED_TTL_MS = 2 * 60 * 60_000;
+
+export async function saveBannedSession(session: Session): Promise<void> {
+  const id = tabId(true);
+  if (!id) return;
+  await tx('readwrite', (s) => s.put({ id, session, expiresAt: Date.now() + BANNED_TTL_MS, banned: true } satisfies Entry)).catch(() => {});
+}
+
+export async function loadBannedSession(): Promise<Session | null> {
+  try {
+    await purgeExpired();
+    const id = tabId(false);
+    if (!id) return null;
+    const entry = await tx<Entry>('readonly', (s) => s.get(id) as IDBRequest<Entry>);
+    return entry?.banned && entry.expiresAt > Date.now() ? entry.session : null;
   } catch {
     return null;
   }
