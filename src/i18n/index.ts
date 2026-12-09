@@ -109,4 +109,5 @@ export const namePlaceholder = (type: ItemType) => t(`ph.name.${type}` as Key);
 
 export const fmtDateTime = (v: string | number | Date) =>
   new Date(v).toLocaleString(TAGS[current], { dateStyle: 'medium', timeStyle: 'short' });
+export const fmtTime = (v: string | number | Date) => new Date(v).toLocaleTimeString(TAGS[current], { hour: '2-digit', minute: '2-digit' });
 export const fmtDate = (v: string | number | Date) => new Date(v).toLocaleDateString(TAGS[current], { dateStyle: 'medium' });

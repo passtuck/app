@@ -104,7 +104,7 @@ export function Workspace({ session, invite, onInviteHandled, onLock, onPassword
   const path = usePath();
   const view = useMemo<View>(() => {
     const r = parseRoute(path);
-    return r.kind === 'login' || r.kind === 'signup' || r.kind === 'recover' || r.kind === 'notFound' ? { kind: 'home' } : r;
+    return r.kind === 'login' || r.kind === 'signup' || r.kind === 'recover' || r.kind === 'blocked' || r.kind === 'notFound' ? { kind: 'home' } : r;
   }, [path]);
   const setView = useCallback((v: View) => navigate(routePath(v), v.kind === 'search' && view.kind === 'search'), [view.kind]);
   useEffect(() => leaveAuth(), []);

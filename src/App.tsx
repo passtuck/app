@@ -60,7 +60,10 @@ export function App() {
   useEffect(() => {
     if (!restoring) return;
     Promise.all([loadSession(), loadOtherSessions(), loadBannedSession()]).then(([s, rest, b]) => {
-      if (b && !s) setBanned(b);
+      if (b && !s) {
+        setBanned(b);
+        navigate('/blocked', true);
+      }
       if (s) {
         setSession(s);
         setOthers(rest.filter((o) => o.email !== s.email));
@@ -198,6 +201,7 @@ export function App() {
             onExit={() => {
               setBanned(null);
               void clearSession();
+              navigate('/login', true);
             }}
           />
         ) : session ? (
@@ -220,7 +224,10 @@ export function App() {
             notice={notice ?? (linkRequest ? t('ext.signIn') : null)}
             openAccounts={others.map((o) => o.email)}
             onResume={resume}
-            onBanned={setBanned}
+            onBanned={(b) => {
+              setBanned(b);
+              navigate('/blocked', true);
+            }}
           />
         )}
       </div>
@@ -248,6 +255,7 @@ const TITLES: Partial<Record<Route['kind'], Key>> = {
   report: 'rep.nav',
   approvals: 'chg.nav',
   notFound: 'nf.title',
+  blocked: 'ban.pageTitle',
 };
 
 function usePageMeta(route: Route | null) {

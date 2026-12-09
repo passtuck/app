@@ -91,7 +91,7 @@ server {
         try_files /index.html =404;
     }
 
-    location ~ ^/(index\.html|recover|team|log|trash|favorites|search|report|approvals|settings(/(profile|security|appearance|desktop|team|import))?|folder/[A-Za-z0-9_-]+(/item/[A-Za-z0-9_-]+)?|group/[A-Za-z0-9_-]+|request/[0-9a-fA-F-]+|invite/[0-9a-fA-F-]+)?/?$ {
+    location ~ ^/(index\.html|recover|blocked|team|log|trash|favorites|search|report|approvals|settings(/(profile|security|appearance|desktop|team|import))?|folder/[A-Za-z0-9_-]+(/item/[A-Za-z0-9_-]+)?|group/[A-Za-z0-9_-]+|request/[0-9a-fA-F-]+|invite/[0-9a-fA-F-]+)?/?$ {
         add_header Cache-Control "no-cache" always;
         add_header Content-Security-Policy $csp always;
         add_header X-Content-Type-Options "nosniff" always;

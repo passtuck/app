@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { Fragment, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { api, ApiError, errorMessage, subscribeEvents, type BanInfo, type OrgInfo } from '../api';
 import { APP_NAME } from '../config';
-import { fmtDate, fmtDateTime, t } from '../i18n';
+import { fmtDate, fmtTime, t } from '../i18n';
 import type { Session } from '../session';
 import { loadOrg, type OrgState } from '../workspace';
 import { AuthScenery } from './AuthScenery';
@@ -84,9 +84,10 @@ export function BannedView({ session, onExit }: { session: Session; onExit: () =
       <div className="card banned-card">
         <LanguagePicker />
         <header className="banned-head">
-          <Wordmark height={48} title={APP_NAME} />
+          <Wordmark height={44} title={APP_NAME} />
           <h1>{t('ban.title')}</h1>
           <p>{t('ban.lead', { email: session.email })}</p>
+          {ban && <span className={`banned-status${open ? '' : ' final'}`}>{open ? t('ban.statusOpen') : t('ban.statusFinal')}</span>}
         </header>
 
         {!ban ? (
@@ -113,13 +114,22 @@ export function BannedView({ session, onExit }: { session: Session; onExit: () =
                   {ban.messages.length === 0 ? (
                     <p className="ban-thread-empty">{open ? t('ban.chatEmpty') : t('ban.chatEmptyClosed')}</p>
                   ) : (
-                    ban.messages.map((m) => (
-                      <div key={m.id} className={`ban-msg ${m.fromSupport ? 'support' : 'mine'}`}>
-                        <span className="ban-msg-who">{m.fromSupport ? t('ban.support') : t('ban.you')}</span>
-                        <p>{m.body}</p>
-                        <time dateTime={m.at}>{fmtDateTime(m.at)}</time>
-                      </div>
-                    ))
+                    ban.messages.map((m, i) => {
+                      const day = fmtDate(m.at);
+                      const newDay = i === 0 || fmtDate(ban.messages[i - 1]!.at) !== day;
+                      return (
+                        <Fragment key={m.id}>
+                          {newDay && <span className="ban-day">{day}</span>}
+                          <div className={`ban-msg ${m.fromSupport ? 'support' : 'mine'}`}>
+                            <span className="ban-msg-who">{m.fromSupport ? t('ban.support') : t('ban.you')}</span>
+                            <p>{m.body}</p>
+                            <time dateTime={m.at} title={day}>
+                              {fmtTime(m.at)}
+                            </time>
+                          </div>
+                        </Fragment>
+                      );
+                    })
                   )}
                   <div ref={threadEnd} />
                 </div>
@@ -145,7 +155,7 @@ export function BannedView({ session, onExit }: { session: Session; onExit: () =
                     </div>
                   </form>
                 ) : (
-                  <p className="ban-closed">{t('ban.final')}</p>
+                  <p className="ban-closed">{t('ban.chatClosed')}</p>
                 )}
               </div>
               {error && <p className="error">{error}</p>}
