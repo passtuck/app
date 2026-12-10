@@ -21,7 +21,7 @@ interface Props {
   onSave: (value: EditorValue, rotated: boolean) => void;
   onCancel: () => void;
   knownTags?: string[];
-  onScanTotp?: () => Promise<string | null>;
+  onScanTotp?: (draft: EditorValue) => Promise<string | null>;
 }
 
 export const cleanTag = (s: string) => s.replace(/^#+/, '').replace(/[s,]+/g, ' ').trim().slice(0, 30);
@@ -46,7 +46,8 @@ export function ItemEditor({ initial, isNew, saving, onSave, onCancel, knownTags
     if (!onScanTotp || scanning) return;
     setScanning(true);
     try {
-      const found = await onScanTotp();
+      const { meta, secret } = splitFields(type, values);
+      const found = await onScanTotp({ id: initial.id, meta: { ...initial.meta, type, name, fields: meta, tags }, secret: { fields: secret, notes } });
       if (found) {
         set(key, found);
         setError(null);
