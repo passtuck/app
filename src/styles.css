@@ -3036,35 +3036,26 @@ button.select.lang-select > .icon {
 }
 .strength-badge {
   flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  height: 20px;
-  margin-right: 0.25rem;
-  padding: 0 0.5rem;
-  border-radius: 999px;
-  font-size: 0.72rem;
-  font-weight: 600;
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
 }
 .strength-badge > .icon {
-  stroke-width: 2.6;
+  stroke-width: 2.2;
 }
 .strength-badge.weak {
-  background: var(--danger-soft);
   color: var(--danger);
 }
 .strength-badge.fair {
-  background: var(--warn-soft);
   color: var(--warn);
 }
 .strength-badge.good {
-  background: var(--ok-soft);
   color: var(--ok);
 }
 .badge {
   padding: calc(0.15rem - 1px) 0.55rem calc(0.15rem + 1px);
 }
-.strength-badge,
 .access-badge {
   padding-bottom: 2px;
 }

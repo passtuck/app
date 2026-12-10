@@ -295,6 +295,7 @@ export const en: Dict = {
   'tfa.manual': 'or enter the key manually:',
   'tfa.step2': '2. Enter the code from the app',
   'totp.invalid': 'Invalid TOTP key',
+  'totp.scan': 'Scan QR code on the page',
 
   'gen.regenerate': 'Generate again',
   'gen.generate': 'Generate password',

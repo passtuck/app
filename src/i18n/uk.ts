@@ -293,6 +293,7 @@ export const uk = {
   'tfa.manual': 'або введіть ключ вручну:',
   'tfa.step2': '2. Введіть код із застосунку',
   'totp.invalid': 'Некоректний ключ TOTP',
+  'totp.scan': 'Сканувати QR-код на сторінці',
 
   'gen.regenerate': 'Згенерувати знову',
   'gen.generate': 'Згенерувати пароль',

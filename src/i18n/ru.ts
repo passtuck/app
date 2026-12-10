@@ -295,6 +295,7 @@ export const ru: Dict = {
   'tfa.manual': 'или введите ключ вручную:',
   'tfa.step2': '2. Введите код из приложения',
   'totp.invalid': 'Некорректный ключ TOTP',
+  'totp.scan': 'Сканировать QR-код на странице',
 
   'gen.regenerate': 'Сгенерировать снова',
   'gen.generate': 'Сгенерировать пароль',

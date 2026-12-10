@@ -71,9 +71,8 @@ export function passwordStrength(pw: string): StrengthLevel | null {
 export function StrengthBadge({ level }: { level: StrengthLevel | null | undefined }) {
   if (!level) return null;
   return (
-    <span className={`strength-badge ${level}`} title={t('strength.title')}>
-      <Icon name={level === 'weak' ? 'close' : level === 'fair' ? 'key' : 'check'} size={12} />
-      {t(`strength.${level}` as Key)}
+    <span className={`strength-badge ${level}`} title={`${t('strength.title')}: ${t(`strength.${level}` as Key)}`} aria-label={t(`strength.${level}` as Key)}>
+      <Icon name={level === 'weak' ? 'alert' : 'shield'} size={16} />
     </span>
   );
 }

@@ -1,5 +1,5 @@
 import { cardDigits, cardSummary, formatCardNumber, formatExpiry, ITEM_TYPES, luhnValid, parseTotp, splitFields, TEMPLATES, type ItemMeta, type ItemSecret, type ItemType } from '../core/index.js';
-import { useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { Generator } from './Generator';
 import { passwordStrength, StrengthMeter } from './StrengthMeter';
 import { Icon, type IconName } from './Icon';
@@ -21,11 +21,12 @@ interface Props {
   onSave: (value: EditorValue, rotated: boolean) => void;
   onCancel: () => void;
   knownTags?: string[];
+  onScanTotp?: () => Promise<string | null>;
 }
 
 export const cleanTag = (s: string) => s.replace(/^#+/, '').replace(/[s,]+/g, ' ').trim().slice(0, 30);
 
-export function ItemEditor({ initial, isNew, saving, onSave, onCancel, knownTags = [] }: Props) {
+export function ItemEditor({ initial, isNew, saving, onSave, onCancel, knownTags = [], onScanTotp }: Props) {
   const [type, setType] = useState<ItemType>(initial.meta.type);
   const [name, setName] = useState(initial.meta.name);
   const [values, setValues] = useState<Record<string, string>>({ ...initial.meta.fields, ...initial.secret.fields });
@@ -34,6 +35,26 @@ export function ItemEditor({ initial, isNew, saving, onSave, onCancel, knownTags
   const [visible, setVisible] = useState<Set<string>>(new Set(isNew ? ['password'] : []));
   const [generatorFor, setGeneratorFor] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [scanning, setScanning] = useState(false);
+  const errorRef = useRef<HTMLParagraphElement>(null);
+
+  useEffect(() => {
+    if (error) errorRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }, [error]);
+
+  async function scanTotp(key: string) {
+    if (!onScanTotp || scanning) return;
+    setScanning(true);
+    try {
+      const found = await onScanTotp();
+      if (found) {
+        set(key, found);
+        setError(null);
+      }
+    } finally {
+      setScanning(false);
+    }
+  }
 
   const template = TEMPLATES[type];
   const set = (key: string, v: string) => setValues((prev) => ({ ...prev, [key]: v }));
@@ -51,6 +72,7 @@ export function ItemEditor({ initial, isNew, saving, onSave, onCancel, knownTags
       setError(t('item.badTotp'));
       return;
     }
+    setError(null);
     const { meta, secret } = splitFields(type, values);
     const strength: NonNullable<ItemMeta['strength']> = {};
     for (const f of template.fields) {
@@ -200,6 +222,11 @@ export function ItemEditor({ initial, isNew, saving, onSave, onCancel, knownTags
                       placeholder={fieldPlaceholder(f)}
                       onChange={(e) => set(f.key, e.target.value)}
                     />
+                    {f.kind === 'totp' && onScanTotp && (
+                      <button type="button" className="icon-btn row-action" onClick={() => scanTotp(f.key)} disabled={scanning} title={t('totp.scan')} aria-label={t('totp.scan')}>
+                        <Icon name="qr" size={16} />
+                      </button>
+                    )}
                     {f.kind === 'password' && (
                       <>
                         <button type="button" className="icon-btn row-action" onClick={() => toggle(f.key)} title={hidden ? t('common.show') : t('common.hide')}>
@@ -248,7 +275,11 @@ export function ItemEditor({ initial, isNew, saving, onSave, onCancel, knownTags
           </Field>
         </div>
 
-        {error && <p className="error">{error}</p>}
+        {error && (
+          <p className="error" ref={errorRef}>
+            {error}
+          </p>
+        )}
       </div>
     </form>
   );
