@@ -74,7 +74,7 @@ test/             Unit and end-to-end tests
 | [backend-go](https://github.com/passtuck/backend-go) | API server in Go and PostgreSQL |
 | [app](https://github.com/passtuck/app) | Web client and all client-side cryptography |
 | [extension](https://github.com/passtuck/extension) | Browser extension for Chrome and Firefox |
-| [desktop](https://github.com/passtuck/desktop) | Desktop app built with Electron |
+| [download](https://github.com/passtuck/download) | Desktop app for Windows, macOS and Linux |
 
 ## Contributing
 

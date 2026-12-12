@@ -74,7 +74,7 @@ test/             Юніт- і наскрізні тести
 | [backend-go](https://github.com/passtuck/backend-go) | API-сервер на Go і PostgreSQL |
 | [app](https://github.com/passtuck/app) | Вебклієнт і вся криптографія на боці клієнта |
 | [extension](https://github.com/passtuck/extension) | Розширення браузера для Chrome і Firefox |
-| [desktop](https://github.com/passtuck/desktop) | Десктопний застосунок на Electron |
+| [download](https://github.com/passtuck/download) | Десктопний застосунок для Windows, macOS і Linux |
 
 ## Участь у розробці
 
