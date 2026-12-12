@@ -92,7 +92,7 @@ The server never holds unwrapped org or project keys. It only stores which wrapp
 
 1. **Prelogin.** The client sends the email and receives the salt and KDF parameters. For unknown emails the server returns deterministic fake parameters with the same shape, so prelogin does not reveal whether an account exists.
 2. **Login.** The client derives the auth hash and sends it. The server compares it with the stored scrypt verifier in constant time. The master password and the master key never leave the device.
-3. **Second factor.** Optional TOTP (RFC 6238, SHA-1, 6 digits, ±1 step); a code is accepted once per time step. Users choose whether the code is asked on every sign-in or only from addresses they have not signed in from before. Teams can require 2FA from every member. Backup codes are stored hashed. The TOTP secret itself is stored on the server without separate encryption, as with most server-side 2FA; encrypting it with a server-held key is planned.
+3. **Second factor.** Optional TOTP (RFC 6238, SHA-1, 6 digits, ±1 step); a code is accepted once per time step. Users choose whether the code is asked on every sign-in or only from addresses they have not signed in from before. Teams can require 2FA from every member. Backup codes are stored hashed. The TOTP secret itself is encrypted in the database with AES-256-GCM under a server key that is kept outside the database (an environment variable) and bound to the user ID, so a database copy alone does not reveal it.
 4. **Brute force.** Failed logins are counted per account and per source address, so an attacker cannot lock the owner out by guessing from elsewhere. Endpoints are rate-limited.
 5. **Sessions.** A signed token plus a server-side record. Users see and revoke their sessions; sessions end after 30 minutes of inactivity; logout deletes the record.
 
@@ -163,7 +163,6 @@ What does **not** exist yet:
 - **No independent security audit** has been performed. We will publish the full report of the first one, including findings.
 - **No reproducible builds.** Desktop and extension sources are public, but a third party cannot yet reproduce the published builds byte for byte.
 - **No key rotation on member removal**, see section 8.
-- **TOTP secrets are not encrypted at rest** with a separate key, see section 5.
 - **No guaranteed code signing.** Desktop builds are signed only when signing certificates are configured for the release; unsigned Windows builds trigger a SmartScreen prompt.
 - **No paid bug bounty.** Vulnerability reports are welcome through the process in `SECURITY.md` of each repository.
 
