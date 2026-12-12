@@ -42,8 +42,8 @@ export function parseTotp(input: string): TotpParams | null {
         period: Number(url.searchParams.get('period') ?? 30),
         algorithm: (['SHA-1', 'SHA-256', 'SHA-512'].includes(algo) ? algo : 'SHA-1') as TotpParams['algorithm'],
       };
-      base32Decode(params.secret);
-      return params.secret && [6, 7, 8].includes(params.digits) && params.period > 0 ? params : null;
+      const key = base32Decode(params.secret);
+      return key.length > 0 && [6, 7, 8].includes(params.digits) && params.period > 0 ? params : null;
     }
     const secret = s.toUpperCase().replace(/[\s-]/g, '');
     if (base32Decode(secret).length < 10) return null;
