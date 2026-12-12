@@ -39,8 +39,17 @@ export class ImportError extends Error {
 
 export function parseCsv(text: string): string[][] {
   const src = text.replace(/^\uFEFF/, '');
-  const firstLine = src.slice(0, src.search(/\r?\n|$/));
-  const delimiter = (firstLine.match(/;/g)?.length ?? 0) > (firstLine.match(/,/g)?.length ?? 0) ? ';' : ',';
+  let commas = 0;
+  let semicolons = 0;
+  for (let i = 0, inQuotes = false; i < src.length; i++) {
+    const ch = src[i];
+    if (ch === '"') inQuotes = !inQuotes;
+    else if (inQuotes) continue;
+    else if (ch === '\n' || ch === '\r') break;
+    else if (ch === ',') commas++;
+    else if (ch === ';') semicolons++;
+  }
+  const delimiter = semicolons > commas ? ';' : ',';
   const rows: string[][] = [];
   let row: string[] = [];
   let cell = '';
@@ -507,6 +516,15 @@ async function maybePasstuck(text: string, password?: string): Promise<ImportRes
 }
 
 export async function importFile(name: string, bytes: Uint8Array, password?: string): Promise<ImportResult> {
+  try {
+    return await parseImport(name, bytes, password);
+  } catch (e) {
+    if (e instanceof ImportError) throw e;
+    throw new ImportError('bad_file');
+  }
+}
+
+async function parseImport(name: string, bytes: Uint8Array, password?: string): Promise<ImportResult> {
   const lower = name.toLowerCase();
   const isZip = bytes.length > 4 && bytes[0] === 0x50 && bytes[1] === 0x4b && bytes[2] === 0x03 && bytes[3] === 0x04;
   let result: ImportResult;
