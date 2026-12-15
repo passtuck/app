@@ -193,6 +193,11 @@ export function TeamView({ session, state, onFlash, onChanged, onBack, onOrgChan
                 {t('plan.membersLimit', { count: org.plan.usage.members, limit: org.plan.limits.members })}
               </p>
             )}
+            {org.plan && org.plan.limits.totpItems > 0 && (
+              <p className={`note small plan-usage${org.plan.usage.totpItems >= org.plan.limits.totpItems ? ' full' : ''}`}>
+                {t('plan.totpLimit', { count: org.plan.usage.totpItems ?? 0, limit: org.plan.limits.totpItems })}
+              </p>
+            )}
             <div className="table">
               {active.map((m) => (
                 <div className="table-row" key={m.userId}>

@@ -158,8 +158,8 @@ async function request<T>(method: string, path: string, opts: { body?: unknown; 
 export interface PlanInfo {
   plan: 'free' | 'pro' | 'agency';
   until: string | null;
-  limits: { members: number; logDays: number; requestsPerMonth: number; teamsPerUser: number };
-  usage: { members: number; requestsThisMonth: number };
+  limits: { members: number; logDays: number; requestsPerMonth: number; teamsPerUser: number; totpItems: number };
+  usage: { members: number; requestsThisMonth: number; totpItems: number };
 }
 
 export interface OrgInfo {
@@ -251,6 +251,7 @@ export interface ItemRow {
   createdAt: string;
   updatedAt: string;
   pending: PendingInfo | null;
+  hasTotp?: boolean;
 }
 
 export interface Grant {
@@ -548,7 +549,7 @@ export const api = {
   cancelChange: (token: T, id: string) => request<{ ok: true }>('DELETE', `/api/changes/${id}`, { token }),
   grant: (token: T, id: string, grants: Grant[]) => request('POST', `/api/projects/${id}/keys`, { token, body: { grants } }),
 
-  bulkItems: (token: T, projectId: string, items: { id: string; meta: string; secret: string }[], source?: string) =>
+  bulkItems: (token: T, projectId: string, items: { id: string; meta: string; secret: string; hasTotp: boolean }[], source?: string) =>
     request<{ ok: true; count?: number; pending?: boolean }>('POST', `/api/projects/${projectId}/items/bulk`, { token, body: { items, source } }),
   trash: (token: T, orgId: string) =>
     request<{
@@ -561,11 +562,12 @@ export const api = {
   restoreProject: (token: T, id: string) => request('POST', `/api/projects/${id}/restore`, { token, body: {} }),
   purgeProject: (token: T, id: string, label?: string) => request('DELETE', `/api/projects/${id}/purge`, { token, body: { label } }),
   items: (token: T, projectId: string) => cached(`items:${projectId}`, () => request<ItemRow[]>('GET', `/api/projects/${projectId}/items`, { token })),
-  createItem: (token: T, projectId: string, body: { id: string; meta: string; secret: string }) =>
+  createItem: (token: T, projectId: string, body: { id: string; meta: string; secret: string; hasTotp: boolean }) =>
     request<{ ok: true; pending?: boolean; changeId?: string }>('POST', `/api/projects/${projectId}/items`, { token, body }),
   moveItem: (token: T, id: string, body: { projectId: string; meta: string; secret: string }) =>
     request<{ ok: true; pending?: boolean; changeId?: string }>('PUT', `/api/items/${id}/move`, { token, body }),
-  updateItem: (token: T, id: string, body: { meta: string; secret: string; rotated: boolean }) =>
+  flagTotp: (token: T, projectId: string, ids: string[]) => request<{ ok: true }>('POST', `/api/projects/${projectId}/items/totp`, { token, body: { ids } }),
+  updateItem: (token: T, id: string, body: { meta: string; secret: string; rotated: boolean; hasTotp: boolean }) =>
     request<{ ok: true; pending?: boolean; changeId?: string }>('PUT', `/api/items/${id}`, { token, body }),
   rotationOk: (token: T, id: string) => request<{ ok: true }>('POST', `/api/items/${id}/rotation-ok`, { token, body: {} }),
   deleteItem: (token: T, id: string, label?: string) => request<{ ok: true; pending?: boolean; changeId?: string }>('DELETE', `/api/items/${id}`, { token, body: { label } }),
@@ -623,6 +625,7 @@ const KNOWN = new Set([
   'plan_members_limit',
   'plan_requests_limit',
   'plan_teams_limit',
+  'plan_totp_limit',
   'last_owner',
   'request_invalid',
   'cannot_revoke_admin',

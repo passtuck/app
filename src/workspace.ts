@@ -178,7 +178,7 @@ export const byName = (a: { meta: { name: string } }, b: { meta: { name: string 
 
 export async function loadItems(s: Session, project: ProjectNode): Promise<DecryptedItem[]> {
   const rows = await api.items(s.token, project.id);
-  return Promise.all(
+  const items = await Promise.all(
     rows.map(async (r) => ({
       id: r.id,
       meta: await decryptJSON<ItemMeta>(project.key!.key, r.meta, aad.itemMeta(r.id)),
@@ -186,8 +186,12 @@ export async function loadItems(s: Session, project: ProjectNode): Promise<Decry
       createdAt: r.createdAt,
       updatedAt: r.updatedAt,
       pending: r.pending,
+      hasTotp: r.hasTotp,
     })),
   );
+  const unflagged = items.filter((it) => it.hasTotp === false && it.meta.secretKeys?.includes('totp')).map((it) => it.id);
+  if (unflagged.length) void api.flagTotp(s.token, project.id, unflagged.slice(0, 1000)).catch(() => {});
+  return items.map(({ hasTotp: _, ...it }) => it);
 }
 
 export async function revealSecret(s: Session, project: ProjectNode, itemId: string, purpose: RevealPurpose): Promise<ItemSecret> {
@@ -203,9 +207,10 @@ export async function saveItem(
 ): Promise<boolean> {
   const meta = await encryptJSON(project.key!.key, item.meta, aad.itemMeta(item.id));
   const secret = await encryptJSON(project.key!.key, item.secret, aad.itemSecret(item.id));
+  const hasTotp = !!item.secret.fields.totp;
   const r = opts.isNew
-    ? await api.createItem(s.token, project.id, { id: item.id, meta, secret })
-    : await api.updateItem(s.token, item.id, { meta, secret, rotated: opts.rotated });
+    ? await api.createItem(s.token, project.id, { id: item.id, meta, secret, hasTotp })
+    : await api.updateItem(s.token, item.id, { meta, secret, rotated: opts.rotated, hasTotp });
   return !!r.pending;
 }
 
@@ -310,6 +315,7 @@ export async function importIntoProject(
           id,
           meta: await encryptJSON(key.key, metaObj, aad.itemMeta(id)),
           secret: await encryptJSON(key.key, { fields: secret, notes: it.notes } satisfies ItemSecret, aad.itemSecret(id)),
+          hasTotp: !!secret.totp,
         };
       }),
     );
