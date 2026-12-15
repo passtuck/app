@@ -357,7 +357,7 @@ export const api = {
   plans: () => request<PlanCatalog>('GET', '/api/plans', {}),
   billingConfig: () => request<{ provider: string; environment?: string }>('GET', '/api/billing/config', {}),
   billingCheckout: (token: T, order: BillingOrder) =>
-    request<{ url: string; embedUrl: string; transactionId: string; discount: number }>('POST', '/api/billing/checkout', { token, body: order }),
+    request<{ provider: 'paddle' | 'gumroad'; url: string; embedUrl?: string; transactionId?: string; discount?: number }>('POST', '/api/billing/checkout', { token, body: order }),
   billingConfirm: (token: T, orgId: string, transactionId: string) =>
     request<{ status: string; active: boolean }>('POST', '/api/billing/confirm', { token, body: { orgId, transactionId } }),
   billingCancel: (token: T, orgId: string) => request<{ ok: true }>('POST', '/api/billing/cancel', { token, body: { orgId } }),

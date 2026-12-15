@@ -70,6 +70,7 @@ export function BillingView({
   const [promo, setPromo] = useState<Promo | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [provider, setProvider] = useState<'paddle' | 'gumroad'>('paddle');
   const [checkout, setCheckout] = useState<{ url: string; transactionId: string; orgId: string; title: string; doneText: string } | null>(null);
 
   const org = owned.find((o) => o.id === orgId) ?? null;
@@ -79,7 +80,8 @@ export function BillingView({
     let alive = true;
     (async () => {
       try {
-        const [c, p] = await Promise.all([api.plans(), api.promo(session.token)]);
+        const [c, p, cfg] = await Promise.all([api.plans(), api.promo(session.token), api.billingConfig().catch(() => null)]);
+        if (alive && cfg) setProvider(cfg.provider === 'gumroad' ? 'gumroad' : 'paddle');
         let mine = p.promo;
         if (query.promo && (!mine || mine.code !== query.promo)) {
           mine = await api.activatePromo(session.token, query.promo).then((r) => r.promo, () => mine);
@@ -168,7 +170,8 @@ export function BillingView({
   const planDiscount = tier && tier.discount.percent > 0 && (!tier.discount.until || new Date(tier.discount.until) > new Date()) ? tier.discount.percent : 0;
   const promoPercent = promo && (!promo.plan || promo.plan === plan) ? promo.percent : 0;
   const percent = billing ? 0 : Math.max(planDiscount, promoPercent);
-  const extra = plan === 'pro' ? seats : 0;
+  const gumroad = provider === 'gumroad' && !billing;
+  const extra = plan === 'pro' && !gumroad ? seats : 0;
   const totalUah = base - Math.round((base * percent) / 100) + extra * seatUah;
   const totalUsd = Math.round((usd(base, rate) * (1 - percent / 100) + extra * usd(seatUah, rate)) * 100) / 100;
   const discountText = inUsd ? dollars(Math.round(usd(base, rate) * percent) / 100) : uah(Math.round((base * percent) / 100));
@@ -198,6 +201,7 @@ export function BillingView({
       const o = order();
       if (!o || !org) return;
       const r = await api.billingCheckout(session.token, o);
+      if (r.provider === 'gumroad' || !r.embedUrl || !r.transactionId) return openExternal(r.url);
       if (window.desktop) return openExternal(r.url);
       setCheckout({
         url: `${r.embedUrl}&lang=${locale}`,
@@ -336,7 +340,7 @@ export function BillingView({
             </div>
           </div>
 
-          {plan === 'pro' && included > 0 && (
+          {plan === 'pro' && included > 0 && !gumroad && (
             <div className="bill-step bill-seats">
               <div>
                 <span className="bill-label">{t('bill.extraSeats')}</span>
@@ -407,9 +411,9 @@ export function BillingView({
           )}
           <p className="bill-secure">
             <Icon name="lock" size={14} />
-            {t('bill.secure')}
+            {t(gumroad ? 'bill.secureGumroad' : 'bill.secure')}
           </p>
-          <p className="bill-fine">{t('bill.paddle')}</p>
+          <p className="bill-fine">{gumroad ? t('bill.gumroad', { team: org?.name ?? '' }) : t('bill.paddle')}</p>
         </aside>
       </div>
 
