@@ -8,6 +8,8 @@ const PATHS = {
     </>
   ),
   plus: <path d="M12 5v14M5 12h14" />,
+  minus: <path d="M5 12h14" />,
+  arrowRight: <path d="M5 12h14M13 6l6 6-6 6" />,
   user: (
     <>
       <circle cx="12" cy="8" r="4" />

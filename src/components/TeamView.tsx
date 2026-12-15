@@ -22,6 +22,7 @@ import { UserAvatar } from './UserAvatar';
 import { fmtDate, fmtDateTime, t, tp, type Key } from '../i18n';
 import { Select } from './Select';
 import { TeamSection } from './SettingsPage';
+import { BillingView } from './BillingView';
 
 const PERM_GROUPS: { label: Key; perms: TeamPerm[] }[] = [
   { label: 'roles.groupPeople', perms: ['members.add', 'members.remove', 'members.assign', 'roles.manage'] },
@@ -41,7 +42,7 @@ interface Props {
 
 export function TeamView({ session, state, onFlash, onChanged, onBack, onOrgChanged, version }: Props) {
   const canSettings = can(state.org, 'team.settings');
-  const [tab, setTab] = useState<'settings' | 'members' | 'roles'>(canSettings ? 'settings' : 'members');
+  const [tab, setTab] = useState<'settings' | 'members' | 'roles' | 'plan'>(canSettings ? 'settings' : 'members');
   const [members, setMembers] = useState<MemberInfo[]>([]);
   const [roles, setRoles] = useState<RoleInfo[]>([]);
   const [invites, setInvites] = useState<Awaited<ReturnType<typeof api.invites>>>([]);
@@ -158,6 +159,12 @@ export function TeamView({ session, state, onFlash, onChanged, onBack, onOrgChan
           <Icon name="shield" size={16} />
           {t('team.tabRoles')} <span className="tab-count">{roles.length + 1}</span>
         </button>
+        {isOwner && (
+          <button role="tab" aria-selected={tab === 'plan'} className={tab === 'plan' ? 'active' : ''} onClick={() => setTab('plan')}>
+            <Icon name="card" size={16} />
+            {t('team.tabPlan')}
+          </button>
+        )}
       </div>
 
       {error && <p className="banner">{error}</p>}
@@ -197,6 +204,13 @@ export function TeamView({ session, state, onFlash, onChanged, onBack, onOrgChan
               <p className={`note small plan-usage${org.plan.usage.totpItems >= org.plan.limits.totpItems ? ' full' : ''}`}>
                 {t('plan.totpLimit', { count: org.plan.usage.totpItems ?? 0, limit: org.plan.limits.totpItems })}
               </p>
+            )}
+            {isOwner && (
+              <div>
+                <button type="button" className="pill" onClick={() => setTab('plan')}>
+                  <Icon name="card" size={16} /> {t('bill.title')}
+                </button>
+              </div>
             )}
             <div className="table">
               {active.map((m) => (
@@ -296,6 +310,10 @@ export function TeamView({ session, state, onFlash, onChanged, onBack, onOrgChan
             </section>
           )}
         </>
+      )}
+
+      {tab === 'plan' && isOwner && (
+        <BillingView session={session} orgs={[org]} currentOrgId={org.id} embedded onBack={onBack} onFlash={onFlash} onChanged={onOrgChanged} />
       )}
 
       {tab === 'roles' && (

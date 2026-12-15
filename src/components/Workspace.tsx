@@ -29,6 +29,7 @@ import {
 import { AccessDialog } from './AccessDialog';
 import type { Section as SettingsSection } from './SettingsPage';
 import { TrashView } from './TrashView';
+import { BillingView } from './BillingView';
 import { CollectionView, matchEntry, useAllItems } from './CollectionView';
 import { SecurityReport } from './SecurityReport';
 import { ApprovalsView } from './ApprovalsView';
@@ -64,7 +65,8 @@ type View =
   | { kind: 'favorites' }
   | { kind: 'search' }
   | { kind: 'report' }
-  | { kind: 'approvals' };
+  | { kind: 'approvals' }
+  | { kind: 'billing' };
 type Editor =
   | { kind: 'org' }
   | { kind: 'group'; id?: string; name: string }
@@ -594,6 +596,8 @@ export function Workspace({ session, invite, onInviteHandled, onLock, onPassword
           onBack={() => setView({ kind: 'home' })}
         />
       );
+    if (view.kind === 'billing')
+      return <BillingView session={session} orgs={orgs} currentOrgId={orgId} onBack={() => setView({ kind: 'home' })} onFlash={flash} onChanged={() => reloadOrgs()} />;
     if (view.kind === 'log' && !showLog) return null;
     if (view.kind === 'trash')
       return (

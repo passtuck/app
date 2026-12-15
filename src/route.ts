@@ -16,11 +16,12 @@ export type Route =
   | { kind: 'search' }
   | { kind: 'report' }
   | { kind: 'approvals' }
+  | { kind: 'billing' }
   | { kind: 'blocked' }
   | { kind: 'notFound' };
 
 const SECTIONS: Section[] = ['profile', 'security', 'appearance', 'desktop', 'team', 'import'];
-const SIMPLE = ['login', 'signup', 'recover', 'blocked', 'team', 'log', 'trash', 'favorites', 'search', 'report', 'approvals'] as const;
+const SIMPLE = ['login', 'signup', 'recover', 'blocked', 'team', 'log', 'trash', 'favorites', 'search', 'report', 'approvals', 'billing'] as const;
 const ID = '([A-Za-z0-9_-]{1,64})';
 
 export function parseRoute(path: string): Route {
@@ -82,7 +83,7 @@ let returnTo: string | null = null;
 export function goToAuth(path: string) {
   const cur = parseRoute(location.pathname);
   if (isAuthRoute(cur)) return navigate(path);
-  if (cur.kind !== 'home' && cur.kind !== 'notFound' && cur.kind !== 'blocked') returnTo = location.pathname;
+  if (cur.kind !== 'home' && cur.kind !== 'notFound' && cur.kind !== 'blocked') returnTo = location.pathname + location.search;
   navigate(path, true);
 }
 

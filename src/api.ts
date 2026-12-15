@@ -160,7 +160,30 @@ export interface PlanInfo {
   until: string | null;
   limits: { members: number; logDays: number; requestsPerMonth: number; teamsPerUser: number; totpItems: number };
   usage: { members: number; requestsThisMonth: number; totpItems: number };
+  billing?: Billing;
 }
+
+export interface Billing {
+  provider: string;
+  status: string;
+  plan: 'pro' | 'agency';
+  period: 'month' | 'year';
+  seats: number;
+  nextBilledAt: string | null;
+  cancelAt: string | null;
+  live: boolean;
+}
+
+export interface PlanTier {
+  name: string;
+  month: number;
+  year: number;
+  seatPrice: number;
+  limits: { members: number; logDays: number; totpItems?: number; requestsPerMonth: number; teamsPerUser: number };
+  discount: { percent: number; until: string | null };
+}
+export type PlanCatalog = Record<'free' | 'pro' | 'agency', PlanTier> & { usdRate: number };
+export type BillingOrder = { orgId: string; plan: 'pro' | 'agency'; period: 'month' | 'year'; seats: number; currency?: 'USD' | '' };
 
 export interface OrgInfo {
   id: string;
@@ -331,6 +354,18 @@ export interface Promo {
 }
 
 export const api = {
+  plans: () => request<PlanCatalog>('GET', '/api/plans', {}),
+  billingConfig: () => request<{ provider: string; environment?: string }>('GET', '/api/billing/config', {}),
+  billingCheckout: (token: T, order: BillingOrder) =>
+    request<{ url: string; embedUrl: string; transactionId: string; discount: number }>('POST', '/api/billing/checkout', { token, body: order }),
+  billingConfirm: (token: T, orgId: string, transactionId: string) =>
+    request<{ status: string; active: boolean }>('POST', '/api/billing/confirm', { token, body: { orgId, transactionId } }),
+  billingCancel: (token: T, orgId: string) => request<{ ok: true }>('POST', '/api/billing/cancel', { token, body: { orgId } }),
+  billingResume: (token: T, orgId: string) => request<{ ok: true }>('POST', '/api/billing/resume', { token, body: { orgId } }),
+  billingPreview: (token: T, order: BillingOrder) =>
+    request<{ amount: string; currency: string; nextBilledAt: string | null }>('POST', '/api/billing/change', { token, body: { ...order, preview: true } }),
+  billingChange: (token: T, order: BillingOrder) => request<{ ok: true }>('POST', '/api/billing/change', { token, body: order }),
+  billingPortal: (token: T, orgId: string) => request<{ url: string }>('POST', '/api/billing/portal', { token, body: { orgId } }),
   promo: (token: T) => request<{ promo: Promo | null; eligible: boolean; claimed: boolean }>('GET', '/api/promo', { token }),
   declinePromo: (token: T) => request<{ ok: true }>('DELETE', '/api/promo', { token }),
   activatePromo: (token: T, code: string) => request<{ promo: Promo }>('POST', '/api/promo/activate', { token, body: { code } }),
@@ -602,6 +637,11 @@ const KNOWN = new Set([
   'promo_invalid',
   'promo_user_has',
   'promo_unavailable',
+  'billing_unavailable',
+  'billing_owner_only',
+  'subscription_exists',
+  'subscription_missing',
+  'billing_payment_failed',
   'invalid_credentials',
   'banned',
   'invalid_password',

@@ -254,6 +254,7 @@ const TITLES: Partial<Record<Route['kind'], Key>> = {
   search: 'search.title',
   report: 'rep.nav',
   approvals: 'chg.nav',
+  billing: 'bill.title',
   notFound: 'nf.title',
   blocked: 'ban.pageTitle',
 };
