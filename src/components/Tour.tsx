@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import guide from '../assets/guide-maksym.webp';
 import { CLIPBOARD_CLEAR_MS } from '../config';
+import { isMobile } from '../hooks';
 import { getLocale, t, type Key } from '../i18n';
 import { requestSecurityTab, requestTfaSetup, type SecurityTab } from '../tour';
 import { EntryIcon } from './CardVisual';
@@ -301,6 +302,33 @@ function buildSteps(twoFactor: boolean | null): Step[] {
   return steps.filter((s): s is Step => !!s);
 }
 
+function buildMobileSteps(twoFactor: boolean | null): Step[] {
+  const tfaOff = twoFactor !== true;
+  return [
+    { id: 'hello', title: 'tour.helloTitle', text: 'tour.mHelloText', place: 'home' },
+    { id: 'folder', title: 'tour.folderTitle', text: 'tour.mFolderText', target: '[data-tour="new-folder"]', place: 'home' },
+    { id: 'entries', title: 'tour.entriesTitle', text: 'tour.mEntriesText', target: '[data-tour="tree"] .tree-folder', place: 'home' },
+    { id: 'folderMenu', title: 'tour.mFolderMenuTitle', text: 'tour.mFolderMenuText', place: 'home' },
+    { id: 'search', title: 'tour.searchTitle', text: 'tour.mSearchText', target: '[data-tour="search"]', place: 'home' },
+    { id: 'fav', title: 'tour.favTitle', text: 'tour.favText', target: '[data-tour="m-fav"]', place: 'home', optional: true },
+    { id: 'report', title: 'tour.reportTitle', text: 'tour.reportText', target: '[data-tour="m-report"]', place: 'home', optional: true },
+    { id: 'more', title: 'tour.mMoreTitle', text: 'tour.mMoreText', target: '[data-tour="m-more"]', place: 'home' },
+    { id: 'lock', title: 'tour.lockTitle', text: 'tour.lockText', target: '[data-tour="m-lock"]', place: 'home', optional: true },
+    {
+      id: 'tfa',
+      title: tfaOff ? 'tour.tfaOffTitle' : 'tour.tfaOnTitle',
+      text: tfaOff ? 'tour.tfaOffText' : 'tour.tfaOnText',
+      target: '[data-tour="tfa"]',
+      place: 'security',
+      tab: 'login',
+      warn: tfaOff,
+    },
+    { id: 'recovery', title: 'tour.recoveryTitle', text: 'tour.recoveryText', place: 'security', tab: 'recovery' },
+    { id: 'apps', title: 'tour.appsTitle', text: 'tour.appsText', place: 'home' },
+    { id: 'done', title: 'tour.doneTitle', text: 'tour.mDoneText', place: 'home' },
+  ];
+}
+
 const PAD = 6;
 const GAP = 20;
 const EDGE = 12;
@@ -344,9 +372,13 @@ function boxOf(selector: string): Box | null {
   return r ? { x: r.left, y: r.top, w: r.width, h: r.height } : null;
 }
 
-function placeCard(hole: Box | null, cw: number, ch: number) {
+function placeCard(hole: Box | null, cw: number, ch: number, mobile: boolean) {
   const vw = window.innerWidth;
   const vh = window.innerHeight;
+  if (mobile) {
+    const low = !!hole && hole.y + hole.h / 2 > vh / 2;
+    return low ? { left: 8, top: 8, side: 'dock-top' } : { left: 8, top: Math.max(vh - ch - 8, 8), side: 'dock-bottom' };
+  }
   const full = ch + FACE;
   const clampX = (x: number) => Math.min(Math.max(x, EDGE), vw - cw - EDGE);
   const clampY = (y: number) => Math.min(Math.max(y, EDGE), vh - full - EDGE) + FACE;
@@ -377,7 +409,8 @@ export function Tour({
   onNavigate: (place: TourPlace) => void;
   onClose: () => void;
 }) {
-  const [steps] = useState(() => buildSteps(twoFactor));
+  const [mobile] = useState(isMobile);
+  const [steps] = useState(() => (mobile ? buildMobileSteps(twoFactor) : buildSteps(twoFactor)));
   const d = DEMO[getLocale()] ?? DEMO.en;
   const [index, setIndex] = useState(0);
   const [round, setRound] = useState(0);
@@ -439,7 +472,7 @@ export function Tour({
     setGhost(scene ? scene.init(d) : EMPTY);
     setPlayed(false);
     const el = cursor.current;
-    if (!el || reduced() || (!scene && !step.point)) {
+    if (!el || reduced() || mobile || (!scene && !step.point)) {
       el?.classList.remove('on');
       setPlayed(true);
       return;
@@ -543,7 +576,7 @@ export function Tour({
   useLayoutEffect(() => {
     const el = card.current;
     if (!el) return;
-    const fit = () => setPos(placeCard(layout.hole, el.offsetWidth, el.offsetHeight));
+    const fit = () => setPos(placeCard(layout.hole, el.offsetWidth, el.offsetHeight, mobile));
     fit();
     const ro = new ResizeObserver(fit);
     ro.observe(el);
@@ -596,7 +629,7 @@ export function Tour({
   const progress = order >= 0 ? (order + 1) / counted.length : 0;
 
   return (
-    <div className="tour" role="dialog" aria-modal="true" aria-label={t('tour.aria')}>
+    <div className={`tour${mobile ? ' mobile' : ''}`} role="dialog" aria-modal="true" aria-label={t('tour.aria')}>
       <div className="tour-catch" onClick={() => !done && setTyped(text.length)} />
       {ghost.tree && layout.tree && <GhostTree box={layout.tree} folders={ghost.tree} group={ghost.group} />}
       {ghost.main && layout.main && <GhostMain box={layout.main} main={ghost.main} d={d} />}
