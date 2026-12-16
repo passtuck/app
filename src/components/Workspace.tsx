@@ -49,6 +49,8 @@ import { EntryIcon } from './CardVisual';
 import { TeamView } from './TeamView';
 import { TwoFactorSetup } from './TwoFactorSetup';
 import { Tour } from './Tour';
+import { MobileNav } from './MobileNav';
+import { Sheet, SheetActions } from './Sheet';
 import { clearTour, tourPending } from '../tour';
 import { UserAvatar } from './UserAvatar';
 import { Select } from './Select';
@@ -143,6 +145,7 @@ export function Workspace({ session, invite, onInviteHandled, onLock, onPassword
   const [error, setError] = useState<string | null>(null);
   const [syncVersion, setSyncVersion] = useState(0);
   const [groupAccess, setGroupAccess] = useState<ClientNode | null>(null);
+  const [groupMenu, setGroupMenu] = useState<ClientNode | null>(null);
   const [favorites, setFavorites] = useState<Set<string>>(new Set());
   const [query, setQuery] = useState('');
   const [editRequest, setEditRequest] = useState<string | null>(null);
@@ -678,6 +681,7 @@ export function Workspace({ session, invite, onInviteHandled, onLock, onPassword
           onTreeChanged={reloadState}
           onBack={() => setView({ kind: 'home' })}
           onDelete={() => deleteFolder(project.id, project.name)}
+          onEdit={canIn(project, 'manage') && project.key ? () => setEditor({ kind: 'folder', id: project.id, name: project.name, groupId: project.clientId }) : undefined}
           selectedId={view.kind === 'project' ? (view.itemId ?? null) : null}
           onSelect={(itemId) => setView({ kind: 'project', id: project.id, itemId })}
           onItemsLoaded={(items) => storeItems(project.id, items)}
@@ -773,6 +777,9 @@ export function Workspace({ session, invite, onInviteHandled, onLock, onPassword
                 {p.submittedRequests}
               </span>
             )}
+            <span className="m-only m-chev">
+              <Icon name="chevron" size={16} />
+            </span>
           </button>
           {canIn(p, 'manage') && p.key && (
             <button
@@ -854,6 +861,9 @@ export function Workspace({ session, invite, onInviteHandled, onLock, onPassword
           <aside className="sidebar">
             <div className="brand">
               <Wordmark fluid title={APP_NAME} />
+              <button className="icon-btn m-only m-lock" data-tour="m-lock" onClick={onLock} title={t('ws.lock')} aria-label={t('ws.lock')}>
+                <Icon name="lock" />
+              </button>
             </div>
 
             {state && (
@@ -900,9 +910,11 @@ export function Workspace({ session, invite, onInviteHandled, onLock, onPassword
                     <span className="tree-head-actions">
                       <button className="icon-btn" data-tour="new-group" title={t('ws.newGroup')} onClick={() => setEditor({ kind: 'group', name: '' })}>
                         <Icon name="group" size={16} />
+                        <span className="m-only">{t('m.group')}</span>
                       </button>
                       <button className="icon-btn" data-tour="new-folder" title={t('ws.newFolder')} onClick={() => setEditor({ kind: 'folder', name: '', groupId: null })}>
                         <Icon name="folder" size={16} />
+                        <span className="m-only">{t('m.folder')}</span>
                       </button>
                     </span>
                   )}
@@ -961,6 +973,11 @@ export function Workspace({ session, invite, onInviteHandled, onLock, onPassword
                               <Icon name="trash" size={14} />
                             </button>
                           </>
+                        )}
+                        {(canCreateFolders || canIn(c, 'manage')) && (
+                          <button className="icon-btn m-only m-row-menu" title={t('common.menu')} aria-label={t('common.menu')} onClick={() => setGroupMenu(c)}>
+                            <Icon name="more" size={18} />
+                          </button>
                         )}
                         {(canCreateFolders || canIn(c, 'manage')) && (
                           <button className="icon-btn tree-action" title={t('ws.newFolderInGroup')} onClick={() => setEditor({ kind: 'folder', name: '', groupId: c.id })}>
@@ -1043,6 +1060,38 @@ export function Workspace({ session, invite, onInviteHandled, onLock, onPassword
             {renderMain()}
           </main>
 
+          <MobileNav
+            viewKind={view.kind}
+            session={session}
+            avatarVersion={avatarVersion}
+            orgs={orgs}
+            org={org}
+            ready={!!state}
+            showTeam={showTeam}
+            showLog={showLog}
+            showApprovals={!!org?.requireApproval || (org?.pendingApprovals ?? 0) > 0}
+            onGo={(place) => {
+              if (place === 'home') setQuery('');
+              setView({ kind: place });
+            }}
+            onSelectOrg={setOrgId}
+            onCreateOrg={() => setEditor({ kind: 'org' })}
+            onLock={onLock}
+            onSwitchAccount={onSwitchAccount}
+          />
+          {groupMenu && (
+            <Sheet title={groupMenu.name} onClose={() => setGroupMenu(null)}>
+              <SheetActions
+                onClose={() => setGroupMenu(null)}
+                actions={[
+                  { icon: 'folder', label: t('ws.newFolderInGroup'), onClick: () => setEditor({ kind: 'folder', name: '', groupId: groupMenu.id }) },
+                  canIn(groupMenu, 'manage') && { icon: 'users', label: t('ws.groupAccess'), onClick: () => setGroupAccess(groupMenu) },
+                  canIn(groupMenu, 'manage') && { icon: 'edit', label: t('common.rename'), onClick: () => setEditor({ kind: 'group', id: groupMenu.id, name: groupMenu.name }) },
+                  canIn(groupMenu, 'manage') && { icon: 'trash', label: t('ws.deleteGroup'), danger: true, onClick: () => deleteGroup(groupMenu.id, groupMenu.name) },
+                ]}
+              />
+            </Sheet>
+          )}
           {toast && <div className="toast">{toast}</div>}
           {tour && state && twoFactor !== null && (
             <Tour

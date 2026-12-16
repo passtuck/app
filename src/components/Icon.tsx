@@ -173,6 +173,8 @@ const PATHS = {
     </>
   ),
   logout: <path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l-4-4 4-4M6 12h10" />,
+  more: <path d="M5.5 12h.01M12 12h.01M18.5 12h.01" strokeWidth={3.2} />,
+  menu: <path d="M4 7h16M4 12h16M4 17h10" />,
 } satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof PATHS;

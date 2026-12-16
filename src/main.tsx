@@ -5,6 +5,7 @@ import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { APP_NAME } from './config';
 import './styles.css';
+import './mobile.css';
 import './theme';
 
 document.title = APP_NAME;

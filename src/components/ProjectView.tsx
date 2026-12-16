@@ -13,6 +13,7 @@ import { RequestsDialog } from './RequestsDialog';
 import { EntryIcon } from './CardVisual';
 import { fmtDateTime, t, typeLabel } from '../i18n';
 import { Select } from './Select';
+import { Sheet, SheetActions } from './Sheet';
 
 interface Props {
   session: Session;
@@ -23,6 +24,7 @@ interface Props {
   onTreeChanged: () => void;
   onBack: () => void;
   onDelete: () => void;
+  onEdit?: () => void;
   selectedId: string | null;
   onSelect: (id: string | null) => void;
   onItemsLoaded: (items: DecryptedItem[]) => void;
@@ -50,6 +52,7 @@ export function ProjectView({
   onTreeChanged,
   onBack,
   onDelete,
+  onEdit,
   selectedId,
   onSelect: setSelectedId,
   onItemsLoaded,
@@ -71,6 +74,7 @@ export function ProjectView({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [dialog, setDialog] = useState<'access' | 'requests' | 'move' | null>(null);
+  const [menu, setMenu] = useState(false);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const anchor = useRef<string | null>(null);
   const canManage = canIn(project, 'manage');
@@ -268,23 +272,42 @@ export function ProjectView({
             <span className="note small">{client?.name}</span>
             <h2>{project.name}</h2>
           </div>
+          {(canManage || canCreate) && (
+            <button className="icon-btn m-only badge-host" title={t('common.menu')} aria-label={t('common.menu')} onClick={() => setMenu(true)}>
+              <Icon name="more" size={20} />
+              {project.submittedRequests > 0 && <span className="dot">{project.submittedRequests}</span>}
+            </button>
+          )}
           {canManage && (
-            <button className="icon-btn" title={t('project.whoSees')} onClick={() => setDialog('access')}>
+            <button className="icon-btn d-only" title={t('project.whoSees')} onClick={() => setDialog('access')}>
               <Icon name="users" />
             </button>
           )}
           {canCreate && (
-            <button className="icon-btn badge-host" title={t('project.requestByLink')} onClick={() => setDialog('requests')}>
+            <button className="icon-btn d-only badge-host" title={t('project.requestByLink')} onClick={() => setDialog('requests')}>
               <Icon name="send" />
               {project.submittedRequests > 0 && <span className="dot">{project.submittedRequests}</span>}
             </button>
           )}
           {canManage && (
-            <button className="icon-btn danger" title={t('ws.deleteFolder')} onClick={onDelete}>
+            <button className="icon-btn d-only danger" title={t('ws.deleteFolder')} onClick={onDelete}>
               <Icon name="trash" />
             </button>
           )}
         </div>
+        {menu && (
+          <Sheet title={project.name} onClose={() => setMenu(false)}>
+            <SheetActions
+              onClose={() => setMenu(false)}
+              actions={[
+                canManage && { icon: 'users', label: t('project.whoSees'), onClick: () => setDialog('access') },
+                canCreate && { icon: 'send', label: t('project.requestByLink'), count: project.submittedRequests, onClick: () => setDialog('requests') },
+                onEdit && { icon: 'edit', label: t('ws.editFolder'), onClick: onEdit },
+                canManage && { icon: 'trash', label: t('ws.deleteFolder'), danger: true, onClick: onDelete },
+              ]}
+            />
+          </Sheet>
+        )}
         <AccessBadges
           session={session}
           state={state}
