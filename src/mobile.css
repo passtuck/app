@@ -1240,7 +1240,6 @@
   gap: 6px;
 }
 .sk-rows.card-rows .sk-row {
-  border: 1px solid color-mix(in srgb, var(--line) 60%, transparent);
   background: color-mix(in srgb, var(--panel) 50%, transparent);
 }
 .sk-row .sk {
