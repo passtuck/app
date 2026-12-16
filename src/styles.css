@@ -6456,3 +6456,7 @@ button.promo-decline:hover:not(:disabled) {
   min-width: 180px;
   margin-top: 0.5rem;
 }
+
+.turnstile {
+  min-height: 65px;
+}

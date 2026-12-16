@@ -20,6 +20,7 @@ import { RecoverAccount } from './RecoverAccount';
 import { SecretSheet } from './SecretSheet';
 import { forgetMeCookie } from '../promo';
 import { goToAuth, parseRoute, usePath } from '../route';
+import { Turnstile } from './Turnstile';
 
 type Mode = 'login' | 'register';
 
@@ -111,6 +112,17 @@ export function AuthView({
   const [localNotice, setLocalNotice] = useState<string | null>(null);
   const [useBackup, setUseBackup] = useState(false);
   const [serverDown, setServerDown] = useState(false);
+  const [siteKey, setSiteKey] = useState<string | null>(null);
+  const [captcha, setCaptcha] = useState('');
+  const [captchaRun, setCaptchaRun] = useState(0);
+
+  useEffect(() => {
+    if (mode !== 'register' || siteKey !== null) return;
+    api
+      .captchaConfig()
+      .then((c) => setSiteKey(c.siteKey))
+      .catch(() => setSiteKey(''));
+  }, [mode, siteKey]);
 
   useEffect(() => {
     if (!window.desktop) return;
@@ -283,14 +295,17 @@ export function AuthView({
     setError(null);
     const loginEmail = unlocking ? account! : email;
     const registering = mode === 'register';
+    let sentCaptcha = false;
     try {
       if (registering) {
         if (password.length < MIN_MASTER_PASSWORD) {
           throw new UserError(t('auth.tooShort', { min: MIN_MASTER_PASSWORD }));
         }
         if (password !== confirm) throw new UserError(t('auth.mismatch'));
+        if (siteKey && !captcha) throw new UserError(t('auth.captchaWait'));
         setBusy(t('auth.busyCreating'));
-        await signUp(email, password, orgName);
+        sentCaptcha = !!captcha;
+        await signUp(email, password, orgName, captcha || undefined);
         setMode('login');
         setConfirm('');
       }
@@ -326,6 +341,10 @@ export function AuthView({
         }
       } else onUnlocked(session);
     } catch (err) {
+      if (sentCaptcha) {
+        setCaptcha('');
+        setCaptchaRun((n) => n + 1);
+      }
       if (err instanceof BannedError) {
         setPassword('');
         resetPrepared();
@@ -599,6 +618,31 @@ export function AuthView({
     );
   }
 
+  if (mode === 'register' && window.desktop && siteKey) {
+    return (
+      <main className="auth">
+        <AuthScenery />
+        <div className="card auth-card">
+          <LanguagePicker />
+          <div className="auth-brand">
+            <Wordmark height={58} title={APP_NAME} />
+            <h1>{t('auth.registerTitle')}</h1>
+            <p>{t('auth.browserSignup')}</p>
+          </div>
+          <button type="button" className="primary" onClick={() => window.open(`${apiBase()}/signup`, '_blank', 'noopener')}>
+            {t('auth.openBrowser')}
+          </button>
+          <p className="auth-switch">
+            {t('auth.haveAccount')}{' '}
+            <button type="button" className="link" onClick={() => switchMode('login')}>
+              {t('auth.signIn')}
+            </button>
+          </p>
+        </div>
+      </main>
+    );
+  }
+
   return (
     <main className="auth">
       <AuthScenery />
@@ -668,6 +712,10 @@ export function AuthView({
 
         {mode === 'register' && (
           <PasswordField label={t('auth.repeatPassword')} autoComplete="new-password" value={confirm} onChange={setConfirm} />
+        )}
+
+        {mode === 'register' && siteKey && (
+          <Turnstile key={captchaRun} siteKey={siteKey} onToken={setCaptcha} onError={() => setError(t('auth.captchaError'))} />
         )}
 
         {error && <p className="error">{error}</p>}

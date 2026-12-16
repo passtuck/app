@@ -40,7 +40,7 @@ server {
     real_ip_recursive on;
 
     set $api ${API_UPSTREAM};
-    set $csp "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors https://web.telegram.org https://webk.telegram.org https://webz.telegram.org; form-action 'self'; frame-src https://passtuck.com";
+    set $csp "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://challenges.cloudflare.com; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors https://web.telegram.org https://webk.telegram.org https://webz.telegram.org; form-action 'self'; frame-src https://passtuck.com https://challenges.cloudflare.com";
 
     location = /healthz {
         access_log off;

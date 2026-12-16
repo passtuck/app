@@ -340,6 +340,7 @@ export interface RegisterBody {
   protectedPrivateKey: string;
   org: { id: string; name: string; orgKey: string };
   locale?: string;
+  captcha?: string;
 }
 
 type T = string;
@@ -372,6 +373,7 @@ export const api = {
   claimPromo: (token: T, story: string, score: number) =>
     request<{ promo: Promo; existing: boolean }>('POST', '/api/promo/claim', { token, body: { story, score } }),
   prelogin: (email: string) => request<{ salt: string; kdf: KdfParams }>('POST', '/api/auth/prelogin', { body: { email } }),
+  captchaConfig: () => request<{ siteKey: string }>('GET', '/api/auth/captcha', {}),
   register: (body: RegisterBody) => request<{ ok: true }>('POST', '/api/auth/register', { body }),
   telegramPrelogin: (initData: string) =>
     request<{ email: string; salt: string; kdf: KdfParams }>('POST', '/api/auth/telegram/prelogin', { body: { initData } }),

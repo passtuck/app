@@ -111,7 +111,7 @@ export async function telegramLogin(initData: string, password: string, salt: st
   };
 }
 
-export async function signUp(email: string, password: string, orgName: string): Promise<void> {
+export async function signUp(email: string, password: string, orgName: string, captcha?: string): Promise<void> {
   const acc = await createAccount(password);
   const userId = crypto.randomUUID();
   const orgId = crypto.randomUUID();
@@ -127,5 +127,6 @@ export async function signUp(email: string, password: string, orgName: string): 
     publicKey: acc.publicKey,
     protectedPrivateKey: acc.protectedPrivateKey,
     org: { id: orgId, name: orgName.trim() || t('auth.defaultOrg'), orgKey: await wrapSharedKey(orgKey, acc.publicKey, aad.orgKey(orgId, userId)) },
+    ...(captcha ? { captcha } : {}),
   });
 }
