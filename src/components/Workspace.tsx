@@ -462,12 +462,13 @@ export function Workspace({ session, invite, onInviteHandled, onLock, onPassword
       flash(t('chg.sent'));
       return;
     }
+    if (view.kind === 'project' && view.id === fromId && view.itemId && moved.includes(view.itemId)) {
+      setView({ kind: 'project', id: fromId });
+    }
     if (items.length === 1) {
-      setView({ kind: 'project', id: toId, itemId: items[0]!.id });
       flash(t('ws.itemMoved', { name: items[0]!.meta.name, folder: to.name }));
       return;
     }
-    setView({ kind: 'project', id: toId });
     flash(pending ? t('sel.movedPartly', { count: moved.length, pending, folder: to.name }) : t('sel.moved', { count: moved.length, folder: to.name }));
   }
 
