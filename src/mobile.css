@@ -1376,3 +1376,13 @@
     display: none;
   }
 }
+
+@media (max-width: 720px) {
+  button,
+  button:hover:not(:disabled),
+  button:active:not(:disabled),
+  button:focus,
+  .m-tab-ind {
+    box-shadow: none !important;
+  }
+}
