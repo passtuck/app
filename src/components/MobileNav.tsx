@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Fragment, useState, type CSSProperties } from 'react';
 import type { OrgInfo } from '../api';
 import { t } from '../i18n';
 import type { Session } from '../session';
@@ -36,10 +36,21 @@ interface Props {
 export function MobileNav(p: Props) {
   const [more, setMore] = useState(false);
   const pending = p.org?.pendingApprovals ?? 0;
+  const tabs: [string, IconName, string, boolean, () => void, number][] = [
+    ['vault', 'folder', t('m.vault'), VAULT_KINDS.has(p.viewKind), () => p.onGo('home'), 0],
+    ...(p.ready
+      ? ([
+          ['fav', 'star', t('fav.title'), p.viewKind === 'favorites', () => p.onGo('favorites'), 0],
+          ['report', 'shield', t('m.check'), p.viewKind === 'report', () => p.onGo('report'), 0],
+        ] as [string, IconName, string, boolean, () => void, number][])
+      : []),
+    ['more', 'menu', t('m.more'), more || MORE_KINDS.has(p.viewKind), () => setMore(true), pending],
+  ];
+  const activeAt = more ? tabs.length - 1 : tabs.findIndex((x) => x[3]);
   const tab = (id: string, icon: IconName, label: string, active: boolean, onClick: () => void, badge = 0) => (
     <button className={`m-tab${active ? ' active' : ''}`} data-tour={`m-${id}`} onClick={onClick} aria-current={active ? 'page' : undefined}>
       <span className="m-tab-icon">
-        <Icon name={icon} size={21} filled={active && icon === 'star'} />
+        <Icon name={icon} size={20} />
         {badge > 0 && <span className="m-tab-badge">{badge}</span>}
       </span>
       <span className="m-tab-label">{label}</span>
@@ -48,11 +59,11 @@ export function MobileNav(p: Props) {
 
   return (
     <>
-      <nav className="m-tabs" aria-label={t('common.menu')}>
-        {tab('vault', 'folder', t('m.vault'), VAULT_KINDS.has(p.viewKind), () => p.onGo('home'))}
-        {p.ready && tab('fav', 'star', t('fav.title'), p.viewKind === 'favorites', () => p.onGo('favorites'))}
-        {p.ready && tab('report', 'shield', t('m.check'), p.viewKind === 'report', () => p.onGo('report'))}
-        {tab('more', 'menu', t('m.more'), more || MORE_KINDS.has(p.viewKind), () => setMore(true), pending)}
+      <nav className="m-tabs" aria-label={t('common.menu')} style={{ ['--n' as string]: tabs.length, ['--i' as string]: Math.max(activeAt, 0) } as CSSProperties}>
+        {activeAt >= 0 && <i className="m-tab-ind" aria-hidden="true" />}
+        {tabs.map(([id, icon, label, active, onClick, badge]) => (
+          <Fragment key={id}>{tab(id, icon, label, active && (!more || id === 'more'), onClick, badge)}</Fragment>
+        ))}
       </nav>
       {more && (
         <Sheet onClose={() => setMore(false)}>

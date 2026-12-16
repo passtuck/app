@@ -1,5 +1,5 @@
 import { fingerprint } from '../core/index.js';
-import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type FormEvent } from 'react';
 import { api, ApiError, errorMessage, subscribeEvents, type OrgInfo } from '../api';
 import { APP_NAME, CLIPBOARD_CLEAR_MS } from '../config';
 import { copySecret } from '../hooks';
@@ -78,6 +78,12 @@ type Editor =
 type Drag = { kind: 'folder'; id: string } | { kind: 'item'; ids: string[]; from: string };
 
 const ORG_KEY = 'passtuck.org';
+
+function hueOf(name: string): number {
+  let hash = 0;
+  for (const ch of name) hash = (hash * 31 + ch.charCodeAt(0)) | 0;
+  return Math.abs(hash) % 360;
+}
 
 function rememberOrg(id: string) {
   try {
@@ -752,6 +758,7 @@ export function Workspace({ session, invite, onInviteHandled, onLock, onPassword
           <button
             className={`tree-project${view.kind === 'project' && view.id === p.id && !(open && activeItem) ? ' active' : ''}${p.key ? '' : ' locked'}`}
             onClick={() => setView({ kind: 'project', id: p.id })}
+            style={{ ['--hue' as string]: hueOf(p.name) } as CSSProperties}
             draggable={canIn(p, 'manage')}
             onDragStart={(e) => {
               e.dataTransfer.setData('text/plain', p.name);
