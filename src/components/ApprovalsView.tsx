@@ -6,6 +6,7 @@ import type { Session } from '../session';
 import { revealSecret, type OrgState } from '../workspace';
 import { folderPath } from './CollectionView';
 import { confirmAction } from './Confirm';
+import { SkeletonRows } from './Skeleton';
 import { Icon, type IconName } from './Icon';
 import { Row } from './ItemDetails';
 import { EntryIcon } from './CardVisual';
@@ -179,7 +180,7 @@ export function ApprovalsView({
           ))}
         </div>
         <div className="items">
-          {entries === null && !error && [0, 1, 2].map((n) => <div key={n} className="skeleton" />)}
+          {entries === null && !error && <SkeletonRows count={3} card />}
           {entries && list.length === 0 && <div className="empty small">{tab === 'pending' ? t('chg.emptyPending') : t('chg.emptyHistory')}</div>}
           {list.map((e, idx) => (
             <button

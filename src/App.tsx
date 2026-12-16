@@ -7,6 +7,7 @@ import { ExtensionLinkDialog } from './components/ExtensionLinkDialog';
 import { Wordmark } from './components/Brand';
 import { RequestPage } from './components/RequestPage';
 import { Workspace } from './components/Workspace';
+import { AppSkeleton } from './components/Skeleton';
 import { APP_NAME, AUTO_LOCK_MS } from './config';
 import { useAutoLockMinutes } from './autolock';
 import { useActivity, useIdleTimer } from './hooks';
@@ -188,7 +189,12 @@ export function App() {
   usePageMeta(initialLink?.kind === 'request' ? null : route);
 
   if (initialLink?.kind === 'request') return <RequestPage id={initialLink.id} token={initialLink.token} />;
-  if (restoring) return null;
+  if (restoring)
+    return (
+      <div className="app-body">
+        <AppSkeleton />
+      </div>
+    );
   if (route.kind === 'notFound') return <NotFound />;
 
   return (

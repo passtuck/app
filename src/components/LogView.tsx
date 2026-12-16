@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { api, errorMessage, type LogEntry, type MemberInfo, type Role, type RoleInfo } from '../api';
 import type { Session } from '../session';
 import { loadItems, openLabel, roleName, type OrgState } from '../workspace';
+import { SkeletonRows } from './Skeleton';
 import { Icon, type IconName } from './Icon';
 import { fmtDate, fmtDateTime, t, type Key } from '../i18n';
 import { Select } from './Select';
@@ -137,6 +138,7 @@ export function LogView({ session, state, onBack }: { session: Session; state: O
   const [itemNames, setItemNames] = useState<Record<string, string>>({});
   const [labels, setLabels] = useState<Record<string, string>>({});
   const [more, setMore] = useState(true);
+  const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function load(before?: number) {
@@ -148,6 +150,7 @@ export function LogView({ session, state, onBack }: { session: Session; state: O
         ...periodRange(period, fromDate, toDate),
       });
       setEntries((prev) => (before ? [...prev, ...page] : page));
+      setLoaded(true);
       setMore(page.length === 100);
     } catch (e) {
       setError(errorMessage(e));
@@ -311,7 +314,9 @@ export function LogView({ session, state, onBack }: { session: Session; state: O
 
       {error && <p className="banner">{error}</p>}
 
-      <section className="card section">
+      {!loaded && !error && <SkeletonRows count={6} card />}
+
+      <section className={loaded ? 'card section' : 'card section sk-hidden'}>
         <div className="table log">
           {entries.map((e) => {
             const { label, icon } = describe(e);

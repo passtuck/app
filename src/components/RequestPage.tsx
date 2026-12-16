@@ -3,6 +3,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { api, errorMessage, UserError } from '../api';
 import { APP_NAME } from '../config';
 import { Wordmark } from './Brand';
+import { SkeletonRows } from './Skeleton';
 import { Icon, type IconName } from './Icon';
 import { fieldLabel, fieldPlaceholder, fmtDateTime, t, typeLabel } from '../i18n';
 import { LanguagePicker } from './LanguagePicker';
@@ -123,7 +124,7 @@ export function RequestPage({ id, token }: { id: string; token: string }) {
             <p className="note small center">{t('pub.oneTime', { date: fmtDateTime(info.expiresAt) })}</p>
           </form>
         ) : (
-          <p className={error ? 'error center' : 'note center'}>{error ?? t('common.loading')}</p>
+          error ? <p className="error center">{error}</p> : <SkeletonRows count={3} compact />
         )}
       </div>
     </div>

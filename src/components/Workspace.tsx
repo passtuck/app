@@ -50,6 +50,8 @@ import { TeamView } from './TeamView';
 import { TwoFactorSetup } from './TwoFactorSetup';
 import { Tour } from './Tour';
 import { MobileNav } from './MobileNav';
+import { EmptyHint } from './EmptyHint';
+import { PageSkeleton, SkeletonRows, VaultSkeleton } from './Skeleton';
 import { Sheet, SheetActions } from './Sheet';
 import { clearTour, tourPending } from '../tour';
 import { UserAvatar } from './UserAvatar';
@@ -562,7 +564,7 @@ export function Workspace({ session, invite, onInviteHandled, onLock, onPassword
   }, [state]);
 
   function renderMain() {
-    if (!orgs) return <div className="empty big">{t('common.loading')}</div>;
+    if (!orgs) return <PageSkeleton />;
     if (!org) return <div className="empty big">{t('ws.noOrgs')}</div>;
     if (view.kind === 'settings')
       return (
@@ -592,7 +594,7 @@ export function Workspace({ session, invite, onInviteHandled, onLock, onPassword
       );
     if (org.twofaMissing) return <TwoFactorGate session={session} org={org} onDone={() => reloadOrgs()} />;
     if (org.status === 'pending') return <PendingGate session={session} org={org} onRetry={() => reloadOrgs()} />;
-    if (!state) return <div className="empty big">{t('common.loading')}</div>;
+    if (!state) return <PageSkeleton />;
     if (view.kind === 'team' && showTeam)
       return (
         <TeamView
@@ -805,7 +807,7 @@ export function Workspace({ session, invite, onInviteHandled, onLock, onPassword
         </div>
         {open && p.key && (
           <div className="tree-items">
-            {!items && <div className="tree-empty">{t('common.loading')}</div>}
+            {!items && <SkeletonRows count={2} compact />}
             {items && items.length === 0 && <div className="tree-empty">{t('ws.folderEmpty')}</div>}
             {items &&
               [...items].sort(byName).map((it) => (
@@ -872,6 +874,8 @@ export function Workspace({ session, invite, onInviteHandled, onLock, onPassword
                 <Icon name="lock" />
               </button>
             </div>
+
+            {!state && (!org || (org.status === 'active' && !org.twofaMissing)) && <VaultSkeleton />}
 
             {state && (
               <div className="side-search" data-tour="search">
@@ -998,7 +1002,18 @@ export function Workspace({ session, invite, onInviteHandled, onLock, onPassword
                   );
                 })}
 
-                {state.projects.length === 0 && state.clients.length === 0 && <div className="tree-empty top">{t('ws.noFolders')}</div>}
+                {state.projects.length === 0 && state.clients.length === 0 && (
+                  <>
+                    <div className="tree-empty top d-only">{t('ws.noFolders')}</div>
+                    <EmptyHint
+                      icon="folder"
+                      title={canCreateFolders ? t('ws.emptyTitle') : t('ws.noFolders')}
+                      text={canCreateFolders ? t('m.firstFolderText') : t('m.emptyMember')}
+                      arrow={canCreateFolders ? 'up' : undefined}
+                      hint={t('m.startHere')}
+                    />
+                  </>
+                )}
               </nav>
             )}
 

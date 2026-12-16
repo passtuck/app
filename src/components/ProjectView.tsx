@@ -5,6 +5,7 @@ import type { Session } from '../session';
 import { byName, canIn, sealLabel, loadItems, revealSecret, saveItem, type DecryptedItem, type OrgState, type ProjectNode } from '../workspace';
 import { AccessBadges, AccessDialog } from './AccessDialog';
 import { confirmAction } from './Confirm';
+import { SkeletonRows } from './Skeleton';
 import { Icon } from './Icon';
 import { Dialog } from './Dialog';
 import { ItemDetails } from './ItemDetails';
@@ -14,6 +15,7 @@ import { EntryIcon } from './CardVisual';
 import { fmtDateTime, t, typeLabel } from '../i18n';
 import { Select } from './Select';
 import { Sheet, SheetActions } from './Sheet';
+import { EmptyHint } from './EmptyHint';
 
 interface Props {
   session: Session;
@@ -325,8 +327,17 @@ export function ProjectView({
           </button>
         )}
         <div className="items">
-          {items === null && !error && [0, 1, 2, 3].map((n) => <div key={n} className="skeleton" />)}
-          {items && visible.length === 0 && <div className="empty small">{query ? t('project.nothingFound') : t('project.empty')}</div>}
+          {items === null && !error && <SkeletonRows count={4} card />}
+          {items && visible.length === 0 && <div className={query ? 'empty small' : 'empty small d-only'}>{query ? t('project.nothingFound') : t('project.empty')}</div>}
+          {items && items.length === 0 && !query && (
+            <EmptyHint
+              icon="key"
+              title={canCreate ? t('m.firstEntryTitle') : t('project.empty')}
+              text={t('m.firstEntryText')}
+              arrow={canCreate ? 'down' : undefined}
+              hint={t('m.tapHere')}
+            />
+          )}
           {visible.map((i, idx) => (
             <button
               key={i.id}

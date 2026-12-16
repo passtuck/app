@@ -3,6 +3,7 @@ import { api, errorMessage, type ActionPerm, type GrantInfo, type MemberInfo, ty
 import type { Session } from '../session';
 import { roleName, runKeyTasks, type OrgState } from '../workspace';
 import { Dialog } from './Dialog';
+import { SkeletonRows } from './Skeleton';
 import { Icon } from './Icon';
 import { actionsOf, PermChecks } from './TeamView';
 import { UserAvatar } from './UserAvatar';
@@ -208,7 +209,7 @@ export function AccessDialog({
         </p>
       </div>
 
-      {!grants && !error && <p className="note">{t('common.loading')}</p>}
+      {!grants && !error && <SkeletonRows count={3} compact />}
 
       {grants && (
         <>

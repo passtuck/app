@@ -17,6 +17,7 @@ import type { Session } from '../session';
 import { addMemberByEmail, can, canIn, memberRoleName, roleName, runKeyTasks, type OrgState } from '../workspace';
 import { confirmAction } from './Confirm';
 import { Dialog } from './Dialog';
+import { SkeletonRows } from './Skeleton';
 import { Icon } from './Icon';
 import { UserAvatar } from './UserAvatar';
 import { fmtDate, fmtDateTime, t, tp, type Key } from '../i18n';
@@ -44,6 +45,7 @@ export function TeamView({ session, state, onFlash, onChanged, onBack, onOrgChan
   const canSettings = can(state.org, 'team.settings');
   const [tab, setTab] = useState<'settings' | 'members' | 'roles' | 'plan'>(canSettings ? 'settings' : 'members');
   const [members, setMembers] = useState<MemberInfo[]>([]);
+  const [loaded, setLoaded] = useState(false);
   const [roles, setRoles] = useState<RoleInfo[]>([]);
   const [invites, setInvites] = useState<Awaited<ReturnType<typeof api.invites>>>([]);
   const [orgGrants, setOrgGrants] = useState<GrantInfo[]>([]);
@@ -68,6 +70,7 @@ export function TeamView({ session, state, onFlash, onChanged, onBack, onOrgChan
       canOrgGrants ? api.grants(session.token, org.id, 'org', org.id) : Promise.resolve([]),
     ]);
     setMembers(m);
+    setLoaded(true);
     setRoles(r);
     setInvites(i);
     setOrgGrants(g);
@@ -169,7 +172,9 @@ export function TeamView({ session, state, onFlash, onChanged, onBack, onOrgChan
 
       {error && <p className="banner">{error}</p>}
 
-      {tab === 'settings' && canSettings && (
+      {!loaded && !error && <SkeletonRows count={5} card />}
+
+      {loaded && tab === 'settings' && canSettings && (
         <div className="gh-content team-settings">
           <TeamSection session={session} state={state} onOrgChanged={onOrgChanged} heading={false} />
         </div>

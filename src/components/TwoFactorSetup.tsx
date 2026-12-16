@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { api, errorMessage } from '../api';
 import { t } from '../i18n';
 import { SecretSheet } from './SecretSheet';
+import { SkeletonRows } from './Skeleton';
 
 export function TwoFactorSetup({ token, email = '', onEnabled, autoStart = false }: { token: string; email?: string; onEnabled: () => void; autoStart?: boolean }) {
   const [codes, setCodes] = useState<string[] | null>(null);
@@ -53,7 +54,7 @@ export function TwoFactorSetup({ token, email = '', onEnabled, autoStart = false
     );
   }
 
-  if (!setup && autoStart) return error ? <p className="error">{error}</p> : <p className="note">{t('common.loading')}</p>;
+  if (!setup && autoStart) return error ? <p className="error">{error}</p> : <SkeletonRows count={2} compact />;
 
   if (!setup) {
     return (

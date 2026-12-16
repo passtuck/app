@@ -4,6 +4,7 @@ import { api } from '../api';
 import { t, typeLabel } from '../i18n';
 import type { Session } from '../session';
 import { byName, canIn, loadItems, revealSecret, type DecryptedItem, type OrgState, type ProjectNode } from '../workspace';
+import { SkeletonRows } from './Skeleton';
 import { Icon, type IconName } from './Icon';
 import { ItemDetails } from './ItemDetails';
 import { EntryIcon } from './CardVisual';
@@ -126,7 +127,7 @@ export function CollectionView({
           </div>
         )}
         <div className="items">
-          {entries === null && [0, 1, 2, 3].map((n) => <div key={n} className="skeleton" />)}
+          {entries === null && <SkeletonRows count={4} card />}
           {entries && visible.length === 0 && <div className="empty small">{entries.length ? t('project.nothingFound') : emptyTitle}</div>}
           {visible.map((e, idx) => (
             <button

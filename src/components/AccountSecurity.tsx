@@ -5,6 +5,7 @@ import { fmtDate, fmtDateTime, t, tp } from '../i18n';
 import { getUnlock } from '../persist';
 import type { Session } from '../session';
 import { confirmAction } from './Confirm';
+import { SkeletonRows } from './Skeleton';
 import { Icon, type IconName } from './Icon';
 import { SecretSheet } from './SecretSheet';
 
@@ -295,7 +296,7 @@ export function SessionsBlock({ session }: { session: Session }) {
     <>
       <p className="gh-note">{t('ses.hint')}</p>
       <div className="ses-list">
-        {list === null && <p className="note">{t('common.loading')}</p>}
+        {list === null && <SkeletonRows count={3} />}
         {list?.map((s) => {
           const agent = describeAgent(s.userAgent, s.kind);
           return (

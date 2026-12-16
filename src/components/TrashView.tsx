@@ -5,6 +5,7 @@ import { fmtDateTime, t, tp, typeLabel } from '../i18n';
 import type { Session } from '../session';
 import { sealLabel, type OrgState } from '../workspace';
 import { confirmAction } from './Confirm';
+import { SkeletonRows } from './Skeleton';
 import { Icon } from './Icon';
 import { Row } from './ItemDetails';
 import { SiteIcon } from './SiteIcon';
@@ -139,7 +140,7 @@ export function TrashView({
           <input type="search" placeholder={t('trash.search')} value={query} onChange={(e) => setQuery(e.target.value)} />
         </div>
         <div className="items">
-          {entries === null && !error && [0, 1, 2].map((n) => <div key={n} className="skeleton" />)}
+          {entries === null && !error && <SkeletonRows count={3} card />}
           {entries && visible.length === 0 && <div className="empty small">{q ? t('project.nothingFound') : t('trash.empty')}</div>}
           {visible.map((e, idx) => (
             <button

@@ -38,12 +38,8 @@ export function MobileNav(p: Props) {
   const pending = p.org?.pendingApprovals ?? 0;
   const tabs: [string, IconName, string, boolean, () => void, number][] = [
     ['vault', 'folder', t('m.vault'), VAULT_KINDS.has(p.viewKind), () => p.onGo('home'), 0],
-    ...(p.ready
-      ? ([
-          ['fav', 'star', t('fav.title'), p.viewKind === 'favorites', () => p.onGo('favorites'), 0],
-          ['report', 'shield', t('m.check'), p.viewKind === 'report', () => p.onGo('report'), 0],
-        ] as [string, IconName, string, boolean, () => void, number][])
-      : []),
+    ['fav', 'star', t('fav.title'), p.viewKind === 'favorites', () => p.onGo('favorites'), 0],
+    ['report', 'shield', t('m.check'), p.viewKind === 'report', () => p.onGo('report'), 0],
     ['more', 'menu', t('m.more'), more || MORE_KINDS.has(p.viewKind), () => setMore(true), pending],
   ];
   const activeAt = more ? tabs.length - 1 : tabs.findIndex((x) => x[3]);

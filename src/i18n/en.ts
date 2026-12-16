@@ -1278,4 +1278,10 @@ export const en: Dict = {
   'tour.mMoreTitle': "Everything else is here",
   'tour.mMoreText': "Team, trash, activity log, plan, settings and switching workspaces. You can also take this tour again from here.",
   'tour.mDoneText': "Start with your first folder and a few entries. Want the tour again? It’s in the “More” menu.",
+  'm.firstFolderText': "Sort passwords by topic: “Social”, “Servers”, “Client Daisy”. Each folder can be shared with the right teammates.",
+  'm.emptyMember': "Folders an admin shares with you will appear here.",
+  'm.startHere': "Start here",
+  'm.firstEntryTitle': "Add your first entry",
+  'm.firstEntryText': "A login, bank card, SSH key or note — everything is encrypted right on your phone.",
+  'm.tapHere': "Tap here",
 };
