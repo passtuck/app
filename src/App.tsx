@@ -4,6 +4,7 @@ import { BannedView } from './components/BannedView';
 import { ConfirmHost } from './components/Confirm';
 import { DesktopPrompts } from './components/DesktopPrompts';
 import { ExtensionLinkDialog } from './components/ExtensionLinkDialog';
+import { InstallHint } from './components/InstallHint';
 import { Wordmark } from './components/Brand';
 import { RequestPage } from './components/RequestPage';
 import { Workspace } from './components/Workspace';
@@ -243,6 +244,7 @@ export function App() {
           }} />}
       {session && <PromoDialog session={session} />}
       <ConfirmHost />
+      <InstallHint />
       {window.desktop?.prompts && <DesktopPrompts />}
     </>
   );

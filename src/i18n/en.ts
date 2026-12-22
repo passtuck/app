@@ -1290,4 +1290,13 @@ export const en: Dict = {
   'm.firstEntryTitle': "Add your first entry",
   'm.firstEntryText': "A login, bank card, SSH key or note — everything is encrypted right on your phone.",
   'm.tapHere': "Tap here",
+  'inst.title': "Install Passtuck on your iPhone",
+  'inst.step1.safari': "Tap Share at the bottom of the screen (on iOS 26, tap “⋯” first)",
+  'inst.step1.chrome': "Tap Share in the address bar at the top",
+  'inst.step1.edge': "Tap “⋯” at the bottom, then Share",
+  'inst.step1.firefox': "Tap the menu at the bottom, then Share",
+  'inst.step2': "Choose “Add to Home Screen”",
+  'inst.step3': "Tap Add — Passtuck appears on your Home Screen",
+  'inst.webview': "This browser can’t add sites to the Home Screen. Open Passtuck in Safari and we’ll show you what to tap.",
+  'inst.openSafari': "Open in Safari",
 };
