@@ -341,6 +341,7 @@ export interface RegisterBody {
   org: { id: string; name: string; orgKey: string };
   locale?: string;
   captcha?: string;
+  from?: string;
 }
 
 type T = string;

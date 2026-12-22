@@ -1,6 +1,7 @@
 import { aad, createAccount, deriveLogin, newSharedKey, unlockAccount, upgradeUserKeys, wrapSharedKey, type KdfParams, type PrivateKey } from './core/index.js';
 import { api, ApiError } from './api';
 import { getLocale, t } from './i18n';
+import { signupPage } from './signupPage';
 
 export interface Session {
   userId: string;
@@ -128,5 +129,6 @@ export async function signUp(email: string, password: string, orgName: string, c
     protectedPrivateKey: acc.protectedPrivateKey,
     org: { id: orgId, name: orgName.trim() || t('auth.defaultOrg'), orgKey: await wrapSharedKey(orgKey, acc.publicKey, aad.orgKey(orgId, userId)) },
     ...(captcha ? { captcha } : {}),
+    ...(signupPage ? { from: signupPage } : {}),
   });
 }
