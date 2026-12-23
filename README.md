@@ -9,6 +9,7 @@
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-8b74e8" alt="License: AGPL-3.0"></a>
+  <a href="https://www.bestpractices.dev/projects/18617"><img src="https://www.bestpractices.dev/projects/18617/badge" alt="OpenSSF Best Practices"></a>
   <img src="https://img.shields.io/badge/react-18-8b74e8" alt="React 18">
   <img src="https://img.shields.io/badge/typescript-5-8b74e8" alt="TypeScript">
   <img src="https://img.shields.io/badge/vite-6-8b74e8" alt="Vite 6">
