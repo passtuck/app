@@ -36,19 +36,24 @@ export interface Subkeys {
   authHash: string;
 }
 
-export async function deriveSubkeys(masterKey: Uint8Array): Promise<Subkeys> {
-  const base = await crypto.subtle.importKey('raw', buf(masterKey), 'HKDF', false, ['deriveKey', 'deriveBits']);
+export async function deriveSubkeys(masterKey: Uint8Array, secretKey: Uint8Array | null = null): Promise<Subkeys> {
+  const material = new Uint8Array(masterKey.length + (secretKey?.length ?? 0));
+  material.set(masterKey);
+  if (secretKey) material.set(secretKey, masterKey.length);
+  const base = await crypto.subtle.importKey('raw', buf(material), 'HKDF', false, ['deriveKey', 'deriveBits']);
+  material.fill(0);
+  const version = secretKey ? 'v2' : 'v1';
   const salt = new ArrayBuffer(32);
 
   const encKey = await crypto.subtle.deriveKey(
-    { name: 'HKDF', hash: 'SHA-256', salt, info: buf(utf8Encoder.encode('vault/enc/v1')) },
+    { name: 'HKDF', hash: 'SHA-256', salt, info: buf(utf8Encoder.encode(`vault/enc/${version}`)) },
     base,
     { name: 'AES-GCM', length: 256 },
     false,
     ['encrypt', 'decrypt'],
   );
   const authBits = await crypto.subtle.deriveBits(
-    { name: 'HKDF', hash: 'SHA-256', salt, info: buf(utf8Encoder.encode('vault/auth/v1')) },
+    { name: 'HKDF', hash: 'SHA-256', salt, info: buf(utf8Encoder.encode(`vault/auth/${version}`)) },
     base,
     256,
   );

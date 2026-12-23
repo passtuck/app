@@ -11,6 +11,7 @@ import {
   unwrapSharedKey,
   wrapSharedKey,
   splitFields,
+  splitPasskeys,
   cardSummary,
   type ImportedItem,
   type ItemMeta,
@@ -202,15 +203,16 @@ export async function revealSecret(s: Session, project: ProjectNode, itemId: str
 export async function saveItem(
   s: Session,
   project: ProjectNode,
-  item: { id: string; meta: ItemMeta; secret: ItemSecret },
+  item: { id: string; meta: ItemMeta; secret: ItemSecret; passkeyBase?: string },
   opts: { isNew: boolean; rotated: boolean },
 ): Promise<boolean> {
   const meta = await encryptJSON(project.key!.key, item.meta, aad.itemMeta(item.id));
   const secret = await encryptJSON(project.key!.key, item.secret, aad.itemSecret(item.id));
   const hasTotp = !!item.secret.fields.totp;
+  const passkeyTag = item.meta.passkeyTag;
   const r = opts.isNew
-    ? await api.createItem(s.token, project.id, { id: item.id, meta, secret, hasTotp })
-    : await api.updateItem(s.token, item.id, { meta, secret, rotated: opts.rotated, hasTotp });
+    ? await api.createItem(s.token, project.id, { id: item.id, meta, secret, hasTotp, passkeyTag })
+    : await api.updateItem(s.token, item.id, { meta, secret, rotated: opts.rotated, hasTotp, passkeyTag, passkeyBase: item.passkeyBase });
   return !!r.pending;
 }
 
@@ -292,6 +294,7 @@ export async function importIntoProject(
       items.slice(i, i + 200).map(async (it) => {
         const id = crypto.randomUUID();
         const { meta, secret } = splitFields(it.type, it.fields);
+        const { secrets: passkeySecrets, ...passkeyMeta } = splitPasskeys(it.passkeys ?? []);
         const strength: NonNullable<ItemMeta['strength']> = {};
         if (secret.password) {
           const level = passwordStrength(secret.password);
@@ -305,6 +308,7 @@ export async function importIntoProject(
           hasNotes: it.notes.trim() !== '',
           ...(Object.keys(strength).length ? { strength } : {}),
           ...(it.tags?.length ? { tags: it.tags.slice(0, 20) } : {}),
+          ...passkeyMeta,
         };
         if (it.type === 'card' && secret.cardNumber) {
           const summary = cardSummary(secret.cardNumber);
@@ -314,8 +318,9 @@ export async function importIntoProject(
         return {
           id,
           meta: await encryptJSON(key.key, metaObj, aad.itemMeta(id)),
-          secret: await encryptJSON(key.key, { fields: secret, notes: it.notes } satisfies ItemSecret, aad.itemSecret(id)),
+          secret: await encryptJSON(key.key, { fields: secret, notes: it.notes, ...(passkeySecrets ? { passkeys: passkeySecrets } : {}) } satisfies ItemSecret, aad.itemSecret(id)),
           hasTotp: !!secret.totp,
+          passkeyTag: passkeyMeta.passkeyTag,
         };
       }),
     );

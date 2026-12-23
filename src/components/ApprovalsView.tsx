@@ -7,6 +7,7 @@ import { revealSecret, type OrgState } from '../workspace';
 import { folderPath } from './CollectionView';
 import { confirmAction } from './Confirm';
 import { SkeletonRows } from './Skeleton';
+import { passkeyLabel } from './ItemDetails';
 import { Icon, type IconName } from './Icon';
 import { Row } from './ItemDetails';
 import { EntryIcon } from './CardVisual';
@@ -324,6 +325,8 @@ function ChangeDetails({
     if (hasSecrets && (afterSecret?.notes || oldSecret?.notes)) {
       out.push({ key: 'notes', label: t('item.notes'), before: showBefore ? (oldSecret?.notes ?? '') : undefined, after: showAfter ? afterSecret?.notes : undefined, secret: true });
     }
+    const passkeys = (m: ItemMeta | null) => (m?.passkeys ?? []).map(passkeyLabel).join('\n');
+    if (passkeys(before) || passkeys(after)) out.push({ key: 'passkeys', label: 'Passkey', before: showBefore ? passkeys(before) : undefined, after: showAfter ? passkeys(after) : undefined });
     const tags = (m: ItemMeta | null) => (m?.tags ?? []).map((x) => `#${x}`).join(' ');
     if (tags(before) || tags(after)) out.push({ key: 'tags', label: t('tags.title'), before: showBefore ? tags(before) : undefined, after: showAfter ? tags(after) : undefined });
     return out;

@@ -1,7 +1,8 @@
-import { decryptBytes, deriveLogin, encryptBytes, exportUserKeyRaw, fromB64, importAesKey, toB64, unlockPrivateKey, type KdfParams } from './core/index.js';
+import { decryptBytes, encryptBytes, fromB64, importAesKey, toB64, unlockPrivateKey, type KdfParams } from './core/index.js';
 import { api, ApiError } from './api';
 import { APP_NAME } from './config';
 import { deleteUnlock, getUnlock, putUnlock, type UnlockMethod, type UnlockRecord } from './persist';
+import { verifyMaster } from './secretKey';
 import { upgradeKeys, type Session } from './session';
 import { inTelegram } from './telegram';
 
@@ -69,13 +70,7 @@ export async function setUnlockMethod(session: Session, method: UnlockMethod, pa
     return;
   }
   if (!password) throw new Error('password_required');
-  const { encKey } = await deriveLogin(password, session.salt, session.kdf);
-  let raw: Uint8Array;
-  try {
-    raw = await exportUserKeyRaw(encKey, session.protectedKey);
-  } catch {
-    throw new ApiError(401, 'invalid_password');
-  }
+  const { raw } = await verifyMaster(session, password);
   try {
     const device = await api.createUnlockDevice(
       session.token,

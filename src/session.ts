@@ -1,7 +1,9 @@
-import { aad, createAccount, deriveLogin, newSharedKey, unlockAccount, upgradeUserKeys, wrapSharedKey, type KdfParams, type PrivateKey } from './core/index.js';
+import { aad, createAccount, deriveLogin, newSharedKey, secretKeyId, unlockAccount, upgradeUserKeys, wrapSharedKey, type KdfParams, type PrivateKey } from './core/index.js';
 import { api, ApiError } from './api';
 import { getLocale, t } from './i18n';
 import { signupPage } from './signupPage';
+import { storeSecretKey } from './persist';
+import { resolveSecretKey, type SecretKeyInput } from './secretKey';
 
 export interface Session {
   userId: string;
@@ -22,6 +24,7 @@ export interface PreparedLogin {
   kdf: KdfParams;
   encKey: CryptoKey;
   authHash: string;
+  secretKey: string | null;
 }
 
 export async function upgradeKeys(
@@ -66,16 +69,20 @@ async function bannedSession(err: unknown, encKey: CryptoKey, email: string, sal
 
 export const normalizeEmail = (email: string) => email.trim().toLowerCase();
 
-export async function prepareLogin(email: string, password: string): Promise<PreparedLogin> {
+const withId = async (secretKey: string | null) => (secretKey ? { secretKeyId: await secretKeyId(secretKey) } : {});
+
+export async function prepareLogin(email: string, password: string, input?: SecretKeyInput): Promise<PreparedLogin> {
   email = normalizeEmail(email);
-  const { salt, kdf } = await api.prelogin(email);
-  const { encKey, authHash } = await deriveLogin(password, salt, kdf);
-  return { email, salt, kdf, encKey, authHash };
+  const { salt, kdf, secretKeyId: id } = await api.prelogin(email);
+  const secretKey = await resolveSecretKey(email, id, input);
+  const { encKey, authHash } = await deriveLogin(password, salt, kdf, secretKey);
+  return { email, salt, kdf, encKey, authHash, secretKey };
 }
 
 export async function completeLogin(p: PreparedLogin, totp?: string): Promise<Session> {
-  const res = await api.login({ email: p.email, authHash: p.authHash, totp }).catch((err) => bannedSession(err, p.encKey, p.email, p.salt, p.kdf));
+  const res = await api.login({ email: p.email, authHash: p.authHash, totp, ...(await withId(p.secretKey)) }).catch((err) => bannedSession(err, p.encKey, p.email, p.salt, p.kdf));
   const { userKey, privateKey } = await unlockAccount(p.encKey, res.protectedKey, res.protectedPrivateKey);
+  storeSecretKey(p.email, p.secretKey);
   const up = await upgradeKeys(res.token, userKey, res.publicKey, res.protectedPrivateKey);
   return {
     userId: res.userId,
@@ -91,12 +98,22 @@ export async function completeLogin(p: PreparedLogin, totp?: string): Promise<Se
   };
 }
 
-export async function telegramLogin(initData: string, password: string, salt: string, kdf: KdfParams, totp?: string): Promise<Session> {
-  const { encKey, authHash } = await deriveLogin(password, salt, kdf);
-  const res = await api.telegramLogin({ initData, authHash, ...(totp ? { totp } : {}) }).catch((err) =>
+export async function telegramLogin(
+  initData: string,
+  password: string,
+  account: { email: string; salt: string; kdf: KdfParams; secretKeyId?: string | null },
+  totp?: string,
+  input?: SecretKeyInput,
+): Promise<Session> {
+  const { salt, kdf } = account;
+  const secretKey = await resolveSecretKey(normalizeEmail(account.email), account.secretKeyId, input);
+  const { encKey, authHash } = await deriveLogin(password, salt, kdf, secretKey);
+  const res = await api.telegramLogin({ initData, authHash, ...(totp ? { totp } : {}), ...(await withId(secretKey)) }).catch((err) =>
     bannedSession(err, encKey, typeof (err as ApiError).data?.email === 'string' ? ((err as ApiError).data.email as string) : '', salt, kdf),
   );
+  if (normalizeEmail(res.email) !== normalizeEmail(account.email)) throw new ApiError(401, 'telegram_invalid');
   const { userKey, privateKey } = await unlockAccount(encKey, res.protectedKey, res.protectedPrivateKey);
+  storeSecretKey(normalizeEmail(res.email), secretKey);
   const up = await upgradeKeys(res.token, userKey, res.publicKey, res.protectedPrivateKey);
   return {
     userId: res.userId,

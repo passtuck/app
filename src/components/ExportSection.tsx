@@ -1,6 +1,6 @@
-import { aad, decryptJSON, deriveLogin, encryptExport, exportUserKeyRaw, type ItemMeta, type ItemSecret, type PasstuckExport, type PasstuckExportItem } from '../core/index.js';
+import { aad, decryptJSON, encryptExport, joinPasskeys, type ItemMeta, type ItemSecret, type PasstuckExport, type PasstuckExportItem } from '../core/index.js';
 import { useState, type FormEvent } from 'react';
-import { api, ApiError, errorMessage, UserError } from '../api';
+import { api, errorMessage, UserError } from '../api';
 import { APP_NAME } from '../config';
 import { t, tp } from '../i18n';
 import type { Session } from '../session';
@@ -8,6 +8,7 @@ import type { OrgState } from '../workspace';
 import { folderPath } from './CollectionView';
 import { Icon, type IconName } from './Icon';
 import { downloadBlob } from './SecretSheet';
+import { verifyMaster } from '../secretKey';
 import { StrengthMeter } from './StrengthMeter';
 
 type Format = 'encrypted' | 'json' | 'csv';
@@ -64,12 +65,7 @@ export function ExportSection({ session, state, favorites }: { session: Session;
         if (filePw.length < MIN_FILE_PASSWORD) throw new UserError(t('exp.pwShort', { min: MIN_FILE_PASSWORD }));
         if (filePw !== filePw2) throw new UserError(t('set.pwMismatch'));
       }
-      const { encKey } = await deriveLogin(master, session.salt, session.kdf);
-      try {
-        (await exportUserKeyRaw(encKey, session.protectedKey)).fill(0);
-      } catch {
-        throw new ApiError(401, 'invalid_password');
-      }
+      (await verifyMaster(session, master)).raw.fill(0);
       const { items: rows } = await api.vaultDump(session.token, state.org.id, 'export');
       const items: PasstuckExportItem[] = [];
       for (const r of rows) {
@@ -77,6 +73,7 @@ export function ExportSection({ session, state, favorites }: { session: Session;
         if (!project?.key) continue;
         const meta = await decryptJSON<ItemMeta>(project.key.key, r.meta, aad.itemMeta(r.id));
         const secret = await decryptJSON<ItemSecret>(project.key.key, r.secret, aad.itemSecret(r.id));
+        const passkeys = joinPasskeys(meta.passkeys, secret.passkeys);
         items.push({
           type: meta.type,
           name: meta.name,
@@ -84,6 +81,7 @@ export function ExportSection({ session, state, favorites }: { session: Session;
           fields: { ...meta.fields, ...secret.fields },
           notes: secret.notes,
           ...(meta.tags?.length ? { tags: meta.tags } : {}),
+          ...(passkeys.length ? { passkeys } : {}),
           ...(favorites.has(r.id) ? { favorite: true } : {}),
           createdAt: r.createdAt,
           updatedAt: r.updatedAt,
@@ -138,7 +136,7 @@ export function ExportSection({ session, state, favorites }: { session: Session;
         </div>
       )}
 
-      <div className="gh-fields narrow">
+      <div className="gh-fields">
         {format === 'encrypted' && (
           <>
             <div className="gh-field">

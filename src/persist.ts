@@ -150,7 +150,44 @@ export function rememberEmail(email: string | null): void {
   saveAccounts([email, ...rememberedAccounts().filter((e) => e !== email)]);
 }
 
+const SECRET_KEYS = 'passtuck.secretKeys';
+const PENDING_KEYS = 'passtuck.secretKeys.pending';
+
+function secretKeys(name = SECRET_KEYS): Record<string, string> {
+  try {
+    const raw = JSON.parse(localStorage.getItem(name) ?? '{}') as unknown;
+    return raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, string>) : {};
+  } catch {
+    return {};
+  }
+}
+
+function readSecretKey(name: string, email: string): string | null {
+  const all = secretKeys(name);
+  const key = Object.hasOwn(all, email) ? all[email] : null;
+  return typeof key === 'string' ? key : null;
+}
+
+function writeSecretKey(name: string, email: string, key: string | null): void {
+  try {
+    const all = Object.fromEntries(Object.entries(secretKeys(name)).filter(([e]) => e !== email));
+    if (key) all[email] = key;
+    if (Object.keys(all).length) localStorage.setItem(name, JSON.stringify(all));
+    else localStorage.removeItem(name);
+  } catch {}
+}
+
+export const storedSecretKey = (email: string) => readSecretKey(SECRET_KEYS, email);
+export const pendingSecretKey = (email: string) => readSecretKey(PENDING_KEYS, email);
+export const storePendingSecretKey = (email: string, key: string | null) => writeSecretKey(PENDING_KEYS, email, key);
+
+export function storeSecretKey(email: string, key: string | null): void {
+  writeSecretKey(SECRET_KEYS, email, key);
+  writeSecretKey(PENDING_KEYS, email, null);
+}
+
 export function forgetAccount(email: string): void {
+  storeSecretKey(email, null);
   saveAccounts(rememberedAccounts().filter((e) => e !== email));
 }
 

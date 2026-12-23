@@ -22,8 +22,19 @@ const SITE_SEEN_KEY = 'passtuck.siteLang';
 
 export const isLocale = (v: unknown): v is Locale => v === 'uk' || v === 'en' || v === 'ru';
 
+function linkLang(): Locale | null {
+  const url = new URL(location.href);
+  const v = url.searchParams.get('lang');
+  if (!isLocale(v)) return null;
+  url.searchParams.delete('lang');
+  history.replaceState(history.state, '', url.pathname + url.search + url.hash);
+  return v;
+}
+
 function siteLang(): Locale | null {
   if (typeof document === 'undefined') return null;
+  const link = linkLang();
+  if (link) return link;
   const v = document.cookie.match(/(?:^|;\s*)passtuck_site_lang=([^;]+)/)?.[1];
   if (!isLocale(v)) return null;
   try {

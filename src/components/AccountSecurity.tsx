@@ -1,6 +1,6 @@
-import { createRecoveryKit, deriveLogin, exportUserKeyRaw } from '../core/index.js';
+import { createRecoveryKit } from '../core/index.js';
 import { useEffect, useState, type FormEvent } from 'react';
-import { api, ApiError, errorMessage, type SessionInfo } from '../api';
+import { api, errorMessage, type SessionInfo } from '../api';
 import { fmtDate, fmtDateTime, t, tp } from '../i18n';
 import { getUnlock } from '../persist';
 import type { Session } from '../session';
@@ -8,10 +8,11 @@ import { confirmAction } from './Confirm';
 import { SkeletonRows } from './Skeleton';
 import { Icon, type IconName } from './Icon';
 import { SecretSheet } from './SecretSheet';
+import { verifyMaster } from '../secretKey';
 
 type Me = Awaited<ReturnType<typeof api.me>>;
 
-function useMe(session: Session) {
+export function useMe(session: Session) {
   const [me, setMe] = useState<Me | null>(null);
   useEffect(() => {
     let alive = true;
@@ -30,16 +31,7 @@ function useMe(session: Session) {
   return [me, setMe] as const;
 }
 
-async function verifyPassword(session: Session, password: string) {
-  const { encKey, authHash } = await deriveLogin(password, session.salt, session.kdf);
-  try {
-    return { authHash, raw: await exportUserKeyRaw(encKey, session.protectedKey) };
-  } catch {
-    throw new ApiError(401, 'invalid_password');
-  }
-}
-
-function PasswordConfirm({
+export function PasswordConfirm({
   id,
   busy,
   label,
@@ -55,7 +47,7 @@ function PasswordConfirm({
   const [password, setPassword] = useState('');
   return (
     <form
-      className="gh-box-body gh-fields narrow"
+      className="gh-box-body gh-fields"
       onSubmit={(e: FormEvent) => {
         e.preventDefault();
         onSubmit(password);
@@ -91,7 +83,7 @@ export function RecoveryBlock({ session }: { session: Session }) {
     setBusy(true);
     setError(null);
     try {
-      const { authHash, raw } = await verifyPassword(session, password);
+      const { authHash, raw } = await verifyMaster(session, password);
       const kit = await createRecoveryKit(raw);
       raw.fill(0);
       await api.setRecovery(session.token, { authHash, recoveryAuth: kit.recoveryAuth, recoveryKey: kit.recoveryKey });
@@ -160,7 +152,8 @@ export function BackupCodesBlock({ session }: { session: Session }) {
     setBusy(true);
     setError(null);
     try {
-      const { authHash } = await verifyPassword(session, password);
+      const { authHash, raw } = await verifyMaster(session, password);
+      raw.fill(0);
       const r = await api.backupCodes(session.token, authHash);
       setCodes(r.codes);
       setMode('show');

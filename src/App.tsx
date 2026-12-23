@@ -15,6 +15,7 @@ import { useActivity, useIdleTimer } from './hooks';
 import { clearSession, loadBannedSession, loadOtherSessions, loadSession, rememberEmail, saveBannedSession, saveSession } from './persist';
 import { currentUnlockMethod } from './unlock';
 import type { Session } from './session';
+import { currentCredentials } from './secretKey';
 import { getLocale, isLocale, localeFromSite, setLocale, t, useLocale, type Key } from './i18n';
 import { api } from './api';
 import { getThemePref, isThemePref, setThemePref } from './theme';
@@ -108,6 +109,10 @@ export function App() {
   useEffect(() => {
     if (session) rememberEmail(session.email);
   }, [session]);
+
+  useEffect(() => {
+    if (session) void currentCredentials(session).catch(() => {});
+  }, [session?.token]);
 
   useEffect(() => {
     if (session) void syncPromo(session);

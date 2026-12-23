@@ -1,4 +1,4 @@
-import { expiryState, formatCardNumber, itemUrl, TEMPLATES, type FieldDef, type ItemSecret } from '../core/index.js';
+import { expiryState, formatCardNumber, itemUrl, TEMPLATES, type FieldDef, type ItemSecret, type PasskeyInfo } from '../core/index.js';
 import { useEffect, useState, type ReactNode } from 'react';
 import { errorMessage, type PendingInfo, type RevealPurpose } from '../api';
 import { safeHttpUrl } from '../hooks';
@@ -7,7 +7,7 @@ import { Icon, type IconName } from './Icon';
 import { passwordStrength, StrengthBadge } from './StrengthMeter';
 import { CardVisual, cardFromMeta, EntryIcon } from './CardVisual';
 import { TotpCode } from './TotpCode';
-import { fieldLabel, fmtDateTime, t, tp, typeLabel, type Key } from '../i18n';
+import { fieldLabel, fmtDate, fmtDateTime, t, tp, typeLabel, type Key } from '../i18n';
 
 interface Props {
   item: DecryptedItem;
@@ -47,6 +47,8 @@ export const FIELD_ICON: Record<string, IconName> = {
   pin: 'grid',
   bank: 'briefcase',
 };
+
+export const passkeyLabel = (p: PasskeyInfo) => [p.rpId, p.userName || p.displayName].filter(Boolean).join(' · ');
 
 function monthsLeft(expiry: string, now = new Date()): number | null {
   const m = /^(\d{2})\/(\d{2})$/.exec(expiry.trim());
@@ -337,6 +339,19 @@ export function ItemDetails({ item, loadSecret, onEvent, onBack, onCopy, onEdit,
         {ordered.length > 0 && (
           <div className="group">
             {ordered.map((f) => (f.secret ? renderSecret(f) : renderPublic(f)))}
+          </div>
+        )}
+
+        {!!item.meta.passkeys?.length && (
+          <div className="group">
+            {item.meta.passkeys.map((p) => (
+              <Row key={p.id} icon="fingerprint" label="Passkey">
+                <span className="value">
+                  {passkeyLabel(p)}
+                  <span className="note small passkey-note">{t('item.passkeyHint', { date: fmtDate(p.createdAt) })}</span>
+                </span>
+              </Row>
+            ))}
           </div>
         )}
 

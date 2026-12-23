@@ -1,3 +1,4 @@
+import { parsePasskeys, type ExportedPasskey } from './passkey.js';
 import type { ItemType } from './templates.js';
 import { ITEM_TYPES } from './templates.js';
 import { formatCardNumber, normalizeExpiry } from './card.js';
@@ -10,6 +11,7 @@ export interface ImportedItem {
   notes: string;
   folder: string | null;
   tags?: string[];
+  passkeys?: ExportedPasskey[];
   favorite?: boolean;
 }
 
@@ -490,6 +492,7 @@ function importPasstuck(data: PasstuckExport): ImportResult {
       notes: typeof it.notes === 'string' ? it.notes : '',
       folder: typeof it.folder === 'string' && it.folder ? it.folder : null,
       tags: Array.isArray(it.tags) ? it.tags.filter((t): t is string => typeof t === 'string') : undefined,
+      ...(it.passkeys ? { passkeys: parsePasskeys(it.passkeys) } : {}),
       favorite: it.favorite === true,
     });
   }

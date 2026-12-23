@@ -1,4 +1,6 @@
 
+import type { PasskeyInfo, PasskeySecret } from './passkey.js';
+
 export type ItemType = 'login' | 'hosting' | 'ssh' | 'ftp' | 'database' | 'domain' | 'cms' | 'social' | 'card' | 'note';
 
 export type FieldKind = 'text' | 'url' | 'password' | 'totp' | 'textarea' | 'number' | 'cardNumber' | 'expiry' | 'code';
@@ -91,11 +93,14 @@ export interface ItemMeta {
   strength?: Record<string, 'weak' | 'fair' | 'good'>;
   tags?: string[];
   card?: { brand: string; last4: string };
+  passkeys?: PasskeyInfo[];
+  passkeyTag?: string;
 }
 
 export interface ItemSecret {
   fields: Record<string, string>;
   notes: string;
+  passkeys?: PasskeySecret[];
 }
 
 export function splitFields(type: ItemType, values: Record<string, string>): { meta: Record<string, string>; secret: Record<string, string> } {

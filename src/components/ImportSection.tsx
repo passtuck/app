@@ -248,7 +248,7 @@ export function ImportSection({
           </div>
 
           {target === 'new' && (
-            <div className="gh-field narrow-field">
+            <div className="gh-field">
               <label htmlFor="imp-name" className="gh-label">
                 {t('imp.folderName')}
               </label>
@@ -256,7 +256,7 @@ export function ImportSection({
             </div>
           )}
           {target === 'existing' && (
-            <div className="gh-field narrow-field">
+            <div className="gh-field">
               <span className="gh-label">{t('imp.folder')}</span>
               <Select
                 value={folderId}

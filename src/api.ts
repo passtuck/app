@@ -317,7 +317,7 @@ export interface OffboardingReport {
 
 export type RevealPurpose =
   | { action: 'show' | 'copy'; field: string }
-  | { action: 'totp' | 'notes' | 'edit' | 'move' };
+  | { action: 'totp' | 'notes' | 'edit' | 'move' | 'passkey' };
 
 export interface SessionInfo {
   id: string;
@@ -327,6 +327,23 @@ export interface SessionInfo {
   createdAt: string;
   lastSeenAt: string;
   current: boolean;
+}
+
+export interface Credentials {
+  salt: string;
+  kdf: KdfParams;
+  secretKeyId: string | null;
+  protectedSecretKey: string | null;
+}
+
+export interface SecretKeyChange {
+  authHash: string;
+  newAuthHash: string;
+  salt: string;
+  kdf: KdfParams;
+  protectedKey: string;
+  secretKeyId: string | null;
+  protectedSecretKey: string | null;
 }
 
 export interface RegisterBody {
@@ -373,18 +390,18 @@ export const api = {
   activatePromo: (token: T, code: string) => request<{ promo: Promo }>('POST', '/api/promo/activate', { token, body: { code } }),
   claimPromo: (token: T, story: string, score: number) =>
     request<{ promo: Promo; existing: boolean }>('POST', '/api/promo/claim', { token, body: { story, score } }),
-  prelogin: (email: string) => request<{ salt: string; kdf: KdfParams }>('POST', '/api/auth/prelogin', { body: { email } }),
+  prelogin: (email: string) => request<{ salt: string; kdf: KdfParams; secretKeyId?: string | null }>('POST', '/api/auth/prelogin', { body: { email } }),
   captchaConfig: () => request<{ siteKey: string }>('GET', '/api/auth/captcha', {}),
   register: (body: RegisterBody) => request<{ ok: true }>('POST', '/api/auth/register', { body }),
   telegramPrelogin: (initData: string) =>
-    request<{ email: string; salt: string; kdf: KdfParams }>('POST', '/api/auth/telegram/prelogin', { body: { initData } }),
-  telegramLogin: (body: { initData: string; authHash: string; totp?: string }) =>
+    request<{ email: string; salt: string; kdf: KdfParams; secretKeyId?: string | null }>('POST', '/api/auth/telegram/prelogin', { body: { initData } }),
+  telegramLogin: (body: { initData: string; authHash: string; totp?: string; secretKeyId?: string }) =>
     request<{ token: string; userId: string; email: string; protectedKey: string; publicKey: string; protectedPrivateKey: string; locale: string | null }>(
       'POST',
       '/api/auth/telegram/login',
       { body },
     ),
-  login: (body: { email: string; authHash: string; totp?: string }) =>
+  login: (body: { email: string; authHash: string; totp?: string; secretKeyId?: string }) =>
     request<{ token: string; userId: string; protectedKey: string; publicKey: string; protectedPrivateKey: string; locale: string | null }>(
       'POST',
       '/api/auth/login',
@@ -401,6 +418,8 @@ export const api = {
       avatarVersion: number | null;
       totpPolicy: 'always' | 'new_ip';
       recoveryCreatedAt: string | null;
+      secretKey?: boolean;
+      secretKeyOffered?: boolean;
       backupCodesLeft: number;
     }>(
       'GET',
@@ -448,9 +467,12 @@ export const api = {
   telegramUnlink: (token: T) => request<{ ok: true }>('DELETE', '/api/telegram', { token }),
   upgradeKeys: (token: T, body: { publicKey: string; protectedPrivateKey: string }) =>
     request<{ ok: true }>('PUT', '/api/me/keys', { token, body }),
+  credentials: (token: T) => request<Credentials>('GET', '/api/me/credentials', { token }),
+  checkCredentials: (token: T, authHash: string) => request<{ protectedKey: string }>('POST', '/api/me/credentials', { token, body: { authHash } }),
+  setSecretKey: (token: T, body: SecretKeyChange) => request<{ ok: true }>('PUT', '/api/me/secret-key', { token, body }),
   setRecovery: (token: T, body: { authHash: string; recoveryAuth: string; recoveryKey: string }) =>
     request<{ ok: true }>('PUT', '/api/me/recovery', { token, body }),
-  recoverStart: (body: { email: string; recoveryAuth: string }) => request<{ recoveryKey: string }>('POST', '/api/auth/recover/start', { body }),
+  recoverStart: (body: { email: string; recoveryAuth: string }) => request<{ recoveryKey: string; secretKeyId?: string | null; protectedSecretKey?: string | null }>('POST', '/api/auth/recover/start', { body }),
   recoverComplete: (body: {
     email: string;
     recoveryAuth: string;
@@ -460,6 +482,7 @@ export const api = {
     protectedKey: string;
     newRecoveryAuth: string;
     newRecoveryKey: string;
+    secretKeyId?: string;
   }) => request<{ ok: true }>('POST', '/api/auth/recover/complete', { body }),
   sessions: (token: T) => request<SessionInfo[]>('GET', '/api/sessions', { token }),
   revokeSession: (token: T, id: string) => request<{ ok: true }>('DELETE', `/api/sessions/${id}`, { token }),
@@ -498,7 +521,7 @@ export const api = {
     if (!res.ok) throw new ApiError(res.status, 'breach_unavailable');
     return res.text();
   },
-  changePassword: (token: T, body: { authHash: string; newAuthHash: string; salt: string; kdf: KdfParams; protectedKey: string }) =>
+  changePassword: (token: T, body: { authHash: string; newAuthHash: string; salt: string; kdf: KdfParams; protectedKey: string; secretKeyId?: string }) =>
     request<{ ok: true }>('POST', '/api/auth/password', { token, body }),
   disable2fa: (token: T, authHash: string, code: string) =>
     request<{ ok: true }>('POST', '/api/2fa/disable', { token, body: { authHash, code } }),
@@ -587,7 +610,7 @@ export const api = {
   cancelChange: (token: T, id: string) => request<{ ok: true }>('DELETE', `/api/changes/${id}`, { token }),
   grant: (token: T, id: string, grants: Grant[]) => request('POST', `/api/projects/${id}/keys`, { token, body: { grants } }),
 
-  bulkItems: (token: T, projectId: string, items: { id: string; meta: string; secret: string; hasTotp: boolean }[], source?: string) =>
+  bulkItems: (token: T, projectId: string, items: { id: string; meta: string; secret: string; hasTotp: boolean; passkeyTag?: string }[], source?: string) =>
     request<{ ok: true; count?: number; pending?: boolean }>('POST', `/api/projects/${projectId}/items/bulk`, { token, body: { items, source } }),
   trash: (token: T, orgId: string) =>
     request<{
@@ -600,12 +623,12 @@ export const api = {
   restoreProject: (token: T, id: string) => request('POST', `/api/projects/${id}/restore`, { token, body: {} }),
   purgeProject: (token: T, id: string, label?: string) => request('DELETE', `/api/projects/${id}/purge`, { token, body: { label } }),
   items: (token: T, projectId: string) => cached(`items:${projectId}`, () => request<ItemRow[]>('GET', `/api/projects/${projectId}/items`, { token })),
-  createItem: (token: T, projectId: string, body: { id: string; meta: string; secret: string; hasTotp: boolean }) =>
+  createItem: (token: T, projectId: string, body: { id: string; meta: string; secret: string; hasTotp: boolean; passkeyTag?: string }) =>
     request<{ ok: true; pending?: boolean; changeId?: string }>('POST', `/api/projects/${projectId}/items`, { token, body }),
   moveItem: (token: T, id: string, body: { projectId: string; meta: string; secret: string }) =>
     request<{ ok: true; pending?: boolean; changeId?: string }>('PUT', `/api/items/${id}/move`, { token, body }),
   flagTotp: (token: T, projectId: string, ids: string[]) => request<{ ok: true }>('POST', `/api/projects/${projectId}/items/totp`, { token, body: { ids } }),
-  updateItem: (token: T, id: string, body: { meta: string; secret: string; rotated: boolean; hasTotp: boolean }) =>
+  updateItem: (token: T, id: string, body: { meta: string; secret: string; rotated: boolean; hasTotp: boolean; passkeyTag?: string; passkeyBase?: string }) =>
     request<{ ok: true; pending?: boolean; changeId?: string }>('PUT', `/api/items/${id}`, { token, body }),
   rotationOk: (token: T, id: string) => request<{ ok: true }>('POST', `/api/items/${id}/rotation-ok`, { token, body: {} }),
   deleteItem: (token: T, id: string, label?: string) => request<{ ok: true; pending?: boolean; changeId?: string }>('DELETE', `/api/items/${id}`, { token, body: { label } }),
@@ -633,6 +656,11 @@ export const api = {
 };
 
 const KNOWN = new Set([
+  'app_outdated',
+  'recovery_required',
+  'secret_key_changed',
+  'secret_key_missing',
+  'secret_key_unavailable',
   'role_above_yours',
   'own_role',
   'promo_not_first',
@@ -687,6 +715,7 @@ const KNOWN = new Set([
   'breach_unavailable',
   'change_pending',
   'change_stale',
+  'passkey_changed',
   'change_decided',
 ]);
 

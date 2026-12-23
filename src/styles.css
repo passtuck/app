@@ -162,6 +162,11 @@ code,
   scrollbar-width: thin;
   scrollbar-color: var(--line-strong) transparent;
 }
+@supports not (scrollbar-color: auto) {
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+  ::-webkit-scrollbar-thumb { border: 2px solid transparent; border-radius: 9999px; background: var(--line-strong) padding-box; }
+}
 
 @keyframes fade-up {
   from {
@@ -1976,12 +1981,13 @@ button.auth-switch {
   gap: 2.5rem;
   align-items: start;
 }
+.passkey-note {
+  display: block;
+  margin-top: 0.2rem;
+}
 .gh-fields {
   display: grid;
   gap: 1.1rem;
-}
-.gh-fields.narrow {
-  max-width: 440px;
 }
 .gh-field {
   display: grid;
@@ -3656,9 +3662,6 @@ button.unlock-option {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.narrow-field {
-  max-width: 420px;
-}
 .imp-run {
   display: flex;
   flex-wrap: wrap;
@@ -4022,15 +4025,8 @@ button.forgot-link {
   container-type: inline-size;
   container-name: ghc;
 }
-.gh-fields,
-.gh-fields.narrow {
-  max-width: 460px;
-}
-.gh-profile .gh-fields {
-  max-width: none;
-}
 .gh-profile {
-  grid-template-columns: minmax(0, 460px) auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: clamp(1.5rem, 5cqi, 3rem);
 }
 .gh-field > input,
@@ -6459,4 +6455,89 @@ button.promo-decline:hover:not(:disabled) {
 
 .turnstile {
   min-height: 65px;
+}
+.sk-key code span {
+  white-space: nowrap;
+}
+.sk-input {
+  resize: none;
+  line-height: 1.6;
+  word-break: break-all;
+  font-family: 'JetBrains Mono Variable', ui-monospace, monospace;
+  letter-spacing: 0.03em;
+}
+.sk-where {
+  display: grid;
+  gap: 0.35rem;
+  color: var(--text-2);
+  font-size: 0.86rem;
+  text-align: left;
+}
+.sk-where b {
+  color: var(--text);
+  font-weight: 600;
+}
+.sk-where ul {
+  display: grid;
+  gap: 0.3rem;
+  margin: 0;
+  padding-left: 1.1rem;
+}
+.sk-lost {
+  flex-direction: column;
+  text-align: left;
+}
+.sk-lost > .pill.small {
+  margin-left: 0;
+}
+.sk-two {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0;
+}
+.sk-two > div {
+  padding: 0.7rem 0.85rem;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--raise);
+}
+.sk-two dt {
+  color: var(--text);
+  font-weight: 600;
+}
+.sk-two dd {
+  margin: 0.15rem 0 0;
+  color: var(--text-2);
+  font-size: 0.86rem;
+}
+.sk-qr {
+  display: grid;
+  justify-items: center;
+  gap: 0.6rem;
+  margin: 0;
+  text-align: center;
+}
+.sk-qr img {
+  border-radius: 14px;
+  background: #fff;
+  image-rendering: pixelated;
+}
+.sk-buttons {
+  flex-wrap: wrap;
+}
+.sk-disable {
+  margin: 0;
+  padding: 1rem 1rem 0;
+  border-top: 1px solid var(--line);
+}
+.sk-disable + form {
+  border-top: 0;
+}
+.print-frame {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  width: 0;
+  height: 0;
+  border: 0;
 }

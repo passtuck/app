@@ -18,6 +18,8 @@ import { LanguagePicker } from './LanguagePicker';
 import { ServerSetting } from './ServerSetting';
 import { RecoverAccount } from './RecoverAccount';
 import { SecretSheet } from './SecretSheet';
+import { SecretKeyStep } from './SecretKeyStep';
+import { clearScannedSecretKey, scannedSecretKey, SecretKeyNeeded, type SecretKeyInput } from '../secretKey';
 import { forgetMeCookie } from '../promo';
 import { goToAuth, parseRoute, usePath } from '../route';
 import { Turnstile } from './Turnstile';
@@ -92,11 +94,14 @@ export function AuthView({
 }) {
   const [mode, setMode] = useState<Mode>(intent.kind === 'create' ? 'register' : 'login');
   const [accounts, setAccounts] = useState<string[]>(() => rememberedAccounts());
-  const [manual, setManual] = useState(intent.kind === 'add' || intent.kind === 'create');
+  const [manual, setManual] = useState(intent.kind === 'add' || intent.kind === 'create' || scannedSecretKey() !== null);
   const [account, setAccount] = useState<string | null>(() =>
-    intent.kind === 'unlock' ? (intent.email ?? rememberedEmail()) : null,
+    intent.kind === 'unlock' && !scannedSecretKey() ? (intent.email ?? rememberedEmail()) : null,
   );
-  const [email, setEmail] = useState('');
+  const [scanned] = useState(scannedSecretKey);
+  const [email, setEmail] = useState(scanned?.email ?? '');
+  const [askKey, setAskKey] = useState<'required' | 'off' | null>(null);
+  const keyInput = useRef<(SecretKeyInput & { email: string }) | null>(scanned);
   const [orgName, setOrgName] = useState('');
   const [inviteInfo, setInviteInfo] = useState<InviteInfo | null>(null);
   const [inviteError, setInviteError] = useState<string | null>(null);
@@ -130,8 +135,9 @@ export function AuthView({
       .then((r) => setServerDown(!r.ok))
       .catch(() => setServerDown(true));
   }, []);
+  useEffect(() => clearScannedSecretKey, []);
   const prepared = useRef<PreparedLogin | null>(null);
-  const [tg, setTg] = useState<{ email: string; salt: string; kdf: KdfParams } | null>(null);
+  const [tg, setTg] = useState<{ email: string; salt: string; kdf: KdfParams; secretKeyId?: string | null } | null>(null);
 
   useEffect(() => {
     if (!telegramInitData || intent.kind !== 'unlock') return;
@@ -290,10 +296,17 @@ export function AuthView({
     }
   }
 
-  async function submit(e: FormEvent) {
-    e.preventDefault();
+  async function currentTelegram(expected: string) {
+    const r = await api.telegramPrelogin(telegramInitData!);
+    if (normalizeEmail(r.email) !== expected) throw new ApiError(401, 'telegram_invalid');
+    return r;
+  }
+
+  async function submit(e?: FormEvent, retried = false): Promise<void> {
+    e?.preventDefault();
     setError(null);
     const loginEmail = unlocking ? account! : email;
+    const input = keyInput.current?.email === normalizeEmail(loginEmail) ? keyInput.current : undefined;
     const registering = mode === 'register';
     let sentCaptcha = false;
     try {
@@ -311,7 +324,7 @@ export function AuthView({
       }
       if (!registering && tg && telegramInitData && loginEmail === tg.email) {
         setBusy(t('auth.busyOpening'));
-        const session = await telegramLogin(telegramInitData, password, tg.salt, tg.kdf, needTotp ? totp.trim() : undefined);
+        const session = await telegramLogin(telegramInitData, password, await currentTelegram(tg.email), needTotp ? totp.trim() : undefined, input);
         rememberEmail(session.email);
         setPassword('');
         onUnlocked(session);
@@ -319,7 +332,8 @@ export function AuthView({
       }
       if (!prepared.current) {
         setBusy(t('auth.busyChecking'));
-        prepared.current = await prepareLogin(loginEmail, password);
+        prepared.current = await prepareLogin(loginEmail, password, input);
+        setAskKey(null);
       }
       setBusy(t('auth.busyOpening'));
       const prep = prepared.current;
@@ -345,11 +359,21 @@ export function AuthView({
         setCaptcha('');
         setCaptchaRun((n) => n + 1);
       }
+      if (err instanceof SecretKeyNeeded) {
+        if (input?.key && err.reason === 'required') setError(t('sk.mismatch'));
+        setAskKey(err.reason);
+        return;
+      }
       if (err instanceof BannedError) {
         setPassword('');
         resetPrepared();
         onBanned?.(err.session);
         return;
+      }
+      setAskKey(null);
+      if (err instanceof ApiError && err.code === 'app_outdated' && !retried) {
+        prepared.current = null;
+        return await submit(undefined, true);
       }
       if (err instanceof ApiError && err.code === 'totp_required') {
         setNeedTotp(true);
@@ -373,6 +397,7 @@ export function AuthView({
         </p>
       )}
       {inviteError && <p className="callout warn">{inviteError}</p>}
+      {scanned && normalizeEmail(email) === scanned.email && !account && <p className="callout ok">{t('sk.scanned')}</p>}
       {tg && account === tg.email && !device && <p className="callout ok">{t('auth.telegram')}</p>}
     </>
   );
@@ -394,6 +419,37 @@ export function AuthView({
           setPassword('');
           resetPrepared();
           setLocalNotice(t('rec.success'));
+        }}
+      />
+    );
+  }
+
+  if (askKey) {
+    const target = normalizeEmail(unlocking ? account! : email);
+    return (
+      <SecretKeyStep
+        reason={askKey}
+        email={target}
+        busy={busy}
+        error={error}
+        onKey={(key) => {
+          keyInput.current = { email: target, key };
+          void submit();
+        }}
+        onWithoutKey={() => {
+          keyInput.current = { email: target, withoutKey: true };
+          void submit();
+        }}
+        onRecover={() => {
+          setAskKey(null);
+          setError(null);
+          setRecovering(true);
+        }}
+        onBack={() => {
+          keyInput.current = null;
+          setAskKey(null);
+          setError(null);
+          resetPrepared();
         }}
       />
     );

@@ -1,4 +1,4 @@
-import { changeMasterPassword, deriveLogin, fingerprint } from '../core/index.js';
+import { fingerprint } from '../core/index.js';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { api, errorMessage, UserError, type DesktopSettings } from '../api';
 import { APP_BUILD, APP_NAME, MIN_MASTER_PASSWORD } from '../config';
@@ -20,6 +20,8 @@ import { StrengthMeter } from './StrengthMeter';
 import { AUTO_LOCK_CHOICES, setAutoLockMinutes, useAutoLockMinutes } from '../autolock';
 import { Dialog } from './Dialog';
 import type { UnlockMethod } from '../persist';
+import { changePassword, verifyMaster } from '../secretKey';
+import { SecretKeyBlock } from './SecretKeyBlock';
 import { currentUnlockMethod, passkeySupported, setUnlockMethod } from '../unlock';
 import { inTelegram } from '../telegram';
 import { clearSecurityTab, peekSecurityTab, startTour, type SecurityTab } from '../tour';
@@ -338,16 +340,7 @@ function PasswordBlock({ session, onPasswordChanged }: { session: Session; onPas
       if (pw.next.length < MIN_MASTER_PASSWORD) throw new UserError(t('auth.tooShort', { min: MIN_MASTER_PASSWORD }));
       if (pw.next !== pw.confirm) throw new UserError(t('set.pwMismatch'));
       if (pw.next === pw.current) throw new UserError(t('set.pwSame'));
-      let change;
-      try {
-        change = await changeMasterPassword(
-          { password: pw.current, salt: session.salt, kdf: session.kdf, protectedKey: session.protectedKey },
-          pw.next,
-        );
-      } catch {
-        throw new UserError(t('err.invalid_password'));
-      }
-      await api.changePassword(session.token, change);
+      await changePassword(session, pw.current, pw.next);
       onPasswordChanged();
     });
   };
@@ -355,7 +348,7 @@ function PasswordBlock({ session, onPasswordChanged }: { session: Session; onPas
   return (
     <>
       <Sub>{t('set.changePassword')}</Sub>
-      <form onSubmit={submit} className="gh-fields narrow">
+      <form onSubmit={submit} className="gh-fields">
         <div className="gh-field">
           <label htmlFor="pw-current" className="gh-label">
             {t('set.pwCurrent')}
@@ -407,7 +400,8 @@ function TwoFactorBlock({ session, onOrgChanged }: { session: Session; onOrgChan
   const disable = (e: FormEvent) => {
     e.preventDefault();
     return run(async () => {
-      const { authHash } = await deriveLogin(password, session.salt, session.kdf);
+      const { authHash, raw } = await verifyMaster(session, password);
+      raw.fill(0);
       await api.disable2fa(session.token, authHash, code);
       setTfa(false);
       window.dispatchEvent(new Event('passtuck:tfa-changed'));
@@ -461,7 +455,7 @@ function TwoFactorBlock({ session, onOrgChanged }: { session: Session; onOrgChan
           </div>
         )}
         {mode === 'disable' && (
-          <form onSubmit={disable} className="gh-box-body gh-fields narrow">
+          <form onSubmit={disable} className="gh-box-body gh-fields">
             <div className="gh-field">
               <label htmlFor="tfa-pw" className="gh-label">
                 {t('auth.masterPassword')}
@@ -544,6 +538,8 @@ function SecuritySection({ session, onOrgChanged, onPasswordChanged }: { session
           <TwoFactorBlock session={session} onOrgChanged={onOrgChanged} />
           <BackupCodesBlock session={session} />
           <LoginPolicy session={session} />
+          <Sub>{t('sk.title')}</Sub>
+          <SecretKeyBlock session={session} />
         </>
       )}
       {tab === 'recovery' && <RecoveryBlock session={session} />}

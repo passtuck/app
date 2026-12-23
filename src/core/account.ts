@@ -2,6 +2,7 @@ import { generateUserKeys, unlockPrivateKey, type PrivateKey } from './asym.js';
 import { decryptBytes, encryptBytes, importAesKey } from './cipher.js';
 import { randomBytes, toB64 } from './encoding.js';
 import { DEFAULT_KDF, deriveMasterKey, deriveSubkeys, type KdfParams, type Subkeys } from './kdf.js';
+import { secretKeyBytes } from './secret-key.js';
 
 const AAD_USER_KEY = 'user/key/v1';
 
@@ -38,12 +39,15 @@ export async function createAccount(password: string, kdf: KdfParams = DEFAULT_K
   };
 }
 
-export async function deriveLogin(password: string, salt: string, kdf: KdfParams): Promise<Subkeys> {
+export async function deriveLogin(password: string, salt: string, kdf: KdfParams, secretKey: string | null = null): Promise<Subkeys> {
+  const secret = secretKey === null ? null : secretKeyBytes(secretKey);
+  if (secretKey !== null && !secret) throw new Error('bad_secret_key');
   const masterKey = await deriveMasterKey(password, salt, kdf);
   try {
-    return await deriveSubkeys(masterKey);
+    return await deriveSubkeys(masterKey, secret);
   } finally {
     masterKey.fill(0);
+    secret?.fill(0);
   }
 }
 
@@ -65,15 +69,16 @@ export interface PasswordChange {
 }
 
 export async function changeMasterPassword(
-  current: { password: string; salt: string; kdf: KdfParams; protectedKey: string },
+  current: { password: string; salt: string; kdf: KdfParams; protectedKey: string; secretKey?: string | null },
   newPassword: string,
   kdf: KdfParams = DEFAULT_KDF,
+  nextSecretKey: string | null = current.secretKey ?? null,
 ): Promise<PasswordChange> {
-  const old = await deriveLogin(current.password, current.salt, current.kdf);
+  const old = await deriveLogin(current.password, current.salt, current.kdf, current.secretKey ?? null);
   const raw = await decryptBytes(old.encKey, current.protectedKey, AAD_USER_KEY);
   try {
     const salt = toB64(randomBytes(16));
-    const next = await deriveLogin(newPassword, salt, kdf);
+    const next = await deriveLogin(newPassword, salt, kdf, nextSecretKey);
     const protectedKey = await encryptBytes(next.encKey, raw, AAD_USER_KEY);
     return { authHash: old.authHash, newAuthHash: next.authHash, salt, kdf, protectedKey };
   } finally {

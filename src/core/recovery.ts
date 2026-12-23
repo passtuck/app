@@ -1,52 +1,15 @@
+import type { ExportedPasskey } from './passkey.js';
 import { decryptBytes, encryptBytes } from './cipher.js';
-import { buf, randomBytes, toB64, utf8Encoder } from './encoding.js';
+import { buf, decode32, encode32, randomBytes, toB64, utf8Encoder } from './encoding.js';
 import { DEFAULT_KDF, type KdfParams } from './kdf.js';
 import { deriveLogin } from './account.js';
 
-const ALPHABET = 'ABCDEFGHJKMNPQRSTVWXYZ0123456789';
 const AAD_RECOVERY = 'user/key/recovery/v1';
 const AAD_USER_KEY = 'user/key/v1';
 const KEY_BYTES = 20;
 
-function encode(bytes: Uint8Array): string {
-  let bits = 0;
-  let value = 0;
-  let out = '';
-  for (const b of bytes) {
-    value = (value << 8) | b;
-    bits += 8;
-    while (bits >= 5) {
-      out += ALPHABET[(value >>> (bits - 5)) & 31];
-      bits -= 5;
-    }
-  }
-  if (bits > 0) out += ALPHABET[(value << (5 - bits)) & 31];
-  return out;
-}
-
-function decode(text: string): Uint8Array | null {
-  const clean = text
-    .toUpperCase()
-    .replace(/[\s-]/g, '')
-    .replace(/O/g, '0')
-    .replace(/[IL]/g, '1')
-    .replace(/U/g, 'V');
-  if (clean.length !== Math.ceil((KEY_BYTES * 8) / 5)) return null;
-  const out: number[] = [];
-  let bits = 0;
-  let value = 0;
-  for (const ch of clean) {
-    const v = ALPHABET.indexOf(ch);
-    if (v < 0) return null;
-    value = (value << 5) | v;
-    bits += 5;
-    if (bits >= 8) {
-      out.push((value >>> (bits - 8)) & 255);
-      bits -= 8;
-    }
-  }
-  return out.length === KEY_BYTES ? new Uint8Array(out) : null;
-}
+const encode = encode32;
+const decode = (text: string) => decode32(text, KEY_BYTES);
 
 export function formatRecoveryKey(raw: string): string {
   return raw.replace(/(.{4})(?=.)/g, '$1-');
@@ -107,9 +70,9 @@ export async function openRecovery(code: string, recoveryKey: string): Promise<U
   return decryptBytes(encKey, recoveryKey, AAD_RECOVERY);
 }
 
-export async function protectUserKey(password: string, rawUserKey: Uint8Array, kdf: KdfParams = DEFAULT_KDF) {
+export async function protectUserKey(password: string, rawUserKey: Uint8Array, kdf: KdfParams = DEFAULT_KDF, secretKey: string | null = null) {
   const salt = toB64(randomBytes(16));
-  const { encKey, authHash } = await deriveLogin(password, salt, kdf);
+  const { encKey, authHash } = await deriveLogin(password, salt, kdf, secretKey);
   return { salt, kdf, authHash, protectedKey: await encryptBytes(encKey, rawUserKey, AAD_USER_KEY) };
 }
 
@@ -120,6 +83,7 @@ export interface PasstuckExportItem {
   fields: Record<string, string>;
   notes: string;
   tags?: string[];
+  passkeys?: ExportedPasskey[];
   favorite?: boolean;
   createdAt?: string;
   updatedAt?: string;

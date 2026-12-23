@@ -1,17 +1,18 @@
-import { cardDigits, cardSummary, formatCardNumber, formatExpiry, ITEM_TYPES, luhnValid, parseTotp, splitFields, TEMPLATES, type ItemMeta, type ItemSecret, type ItemType } from '../core/index.js';
+import { cardDigits, cardSummary, formatCardNumber, formatExpiry, ITEM_TYPES, luhnValid, newPasskeyTag, parseTotp, splitFields, TEMPLATES, type ItemMeta, type ItemSecret, type ItemType } from '../core/index.js';
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { Generator } from './Generator';
 import { passwordStrength, StrengthMeter } from './StrengthMeter';
 import { Icon, type IconName } from './Icon';
 import { CardVisual, EntryIcon } from './CardVisual';
 import { fieldLabel, fieldPlaceholder, namePlaceholder, t, typeLabel } from '../i18n';
-import { FIELD_ICON } from './ItemDetails';
+import { FIELD_ICON, passkeyLabel } from './ItemDetails';
 import { AutoTextarea } from './AutoTextarea';
 
 export interface EditorValue {
   id: string;
   meta: ItemMeta;
   secret: ItemSecret;
+  passkeyBase?: string;
 }
 
 interface Props {
@@ -31,6 +32,7 @@ export function ItemEditor({ initial, isNew, saving, onSave, onCancel, knownTags
   const [name, setName] = useState(initial.meta.name);
   const [values, setValues] = useState<Record<string, string>>({ ...initial.meta.fields, ...initial.secret.fields });
   const [notes, setNotes] = useState(initial.secret.notes);
+  const [passkeys, setPasskeys] = useState(initial.meta.passkeys ?? []);
   const [tags, setTags] = useState<string[]>(initial.meta.tags ?? []);
   const [visible, setVisible] = useState<Set<string>>(new Set(isNew ? ['password'] : []));
   const [generatorFor, setGeneratorFor] = useState<string | null>(null);
@@ -47,7 +49,7 @@ export function ItemEditor({ initial, isNew, saving, onSave, onCancel, knownTags
     setScanning(true);
     try {
       const { meta, secret } = splitFields(type, values);
-      const found = await onScanTotp({ id: initial.id, meta: { ...initial.meta, type, name, fields: meta, tags }, secret: { fields: secret, notes } });
+      const found = await onScanTotp({ id: initial.id, meta: { ...initial.meta, type, name, fields: meta, tags }, secret: { ...initial.secret, fields: secret, notes } });
       if (found) {
         set(key, found);
         setError(null);
@@ -89,10 +91,19 @@ export function ItemEditor({ initial, isNew, saving, onSave, onCancel, knownTags
       ...(Object.keys(strength).length ? { strength } : {}),
       ...(tags.length ? { tags } : {}),
     };
+    const secretObj: ItemSecret = { fields: secret, notes };
+    const passkeySecrets = initial.secret.passkeys ?? [];
+    const removed = (initial.meta.passkeys ?? []).filter((p) => !passkeys.includes(p)).map((p) => p.id);
+    const kept = passkeySecrets.filter((p) => !removed.includes(p.id));
+    if (kept.length) {
+      secretObj.passkeys = kept;
+      metaObj.passkeys = passkeys;
+      metaObj.passkeyTag = removed.length ? newPasskeyTag() : initial.meta.passkeyTag;
+    }
     const summary = type === 'card' ? cardSummary(secret.cardNumber ?? '') : null;
     if (summary) metaObj.card = summary;
     const rotated = !isNew && Object.keys({ ...secret, ...initial.secret.fields }).some((k) => (secret[k] ?? '') !== (initial.secret.fields[k] ?? ''));
-    onSave({ id: initial.id, meta: metaObj, secret: { fields: secret, notes } }, rotated);
+    onSave({ id: initial.id, meta: metaObj, secret: secretObj, passkeyBase: initial.meta.passkeyTag }, rotated);
   }
 
   return (
@@ -261,6 +272,31 @@ export function ItemEditor({ initial, isNew, saving, onSave, onCancel, knownTags
                 </div>
               );
             })}
+          </div>
+        )}
+
+        {passkeys.length > 0 && (
+          <div className="group">
+            {passkeys.map((p) => (
+              <Field key={p.id} icon="fingerprint" label="Passkey">
+                <span className="value">{passkeyLabel(p)}</span>
+                <button
+                  type="button"
+                  className="icon-btn row-action"
+                  onClick={() => setPasskeys((prev) => prev.filter((x) => x !== p))}
+                  title={t('item.passkeyRemove')}
+                  aria-label={t('item.passkeyRemove')}
+                >
+                  <Icon name="trash" size={16} />
+                </button>
+              </Field>
+            ))}
+          </div>
+        )}
+        {(initial.meta.passkeys?.length ?? 0) > passkeys.length && (
+          <div className="callout warn">
+            <Icon name="alert" />
+            <span>{t('item.passkeyRemoveWarn')}</span>
           </div>
         )}
 

@@ -59,6 +59,7 @@ const REVEAL_ICON: Record<string, IconName> = {
   notes: 'note',
   edit: 'edit',
   move: 'folderMove',
+  passkey: 'fingerprint',
 };
 
 const FIELD_KEYS = new Set(['url', 'username', 'password', 'totp', 'host', 'port', 'privateKey', 'database', 'domain']);

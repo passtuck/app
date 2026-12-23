@@ -24,7 +24,7 @@ All of them are open source under AGPL-3.0.
 
 | Adversary | What we guarantee |
 |---|---|
-| Attacker with a copy of the database or backups | No plaintext. Offline guessing of a master password costs one Argon2id evaluation (64 MiB, 3 passes) plus one scrypt evaluation per guess. |
+| Attacker with a copy of the database or backups | No plaintext. Offline guessing of a master password costs one Argon2id evaluation (64 MiB, 3 passes) plus one scrypt evaluation per guess. With the optional secret key (section 5) guessing also requires 160 random bits the server never has, so a copy taken after it was enabled cannot be used for guessing. |
 | Curious or compromised server operator **who does not change the code served to clients** | Sees metadata (section 7), never contents. |
 | Network attacker | TLS everywhere. Ciphertexts are authenticated (AES-GCM with associated data), so tampering is detected, not silently accepted. |
 | Another team member | Cannot read restricted projects, cannot grant themselves rights or roles stronger than their own, cannot approve their own changes when approval is required. |
@@ -35,7 +35,7 @@ All of them are open source under AGPL-3.0.
 
 - **Malware on the user's device.** Anything that can read the screen, memory or keystrokes of an unlocked client can read the vault. This is true of every password manager.
 - **A server that serves malicious client code.** The web app and the Telegram Mini App load JavaScript from the server on every visit. Whoever controls that server can ship code that sends the master password elsewhere. This is the standard limit of browser-based end-to-end encryption. The desktop app and the browser extension ship their code inside the installed package and do not load it from the server; users who want to remove this exposure should use them.
-- **Weak master passwords.** Argon2id slows guessing down; it does not make `qwerty123` safe. The client shows password strength at sign-up.
+- **Weak master passwords.** Argon2id slows guessing down; it does not make `qwerty123` safe. The client shows password strength at sign-up. The optional secret key removes offline guessing for database copies taken after it was enabled.
 - **Data a member already decrypted.** Removing someone from a team cannot erase what they copied before. The client offers an offboarding view that lists every secret the person could see so they can be rotated.
 
 ## 3. Primitives
@@ -73,6 +73,13 @@ project key (random 256-bit, one per project, sealed only to members entitled to
   └─ encrypts every item: metadata (name, URL, type) and secret fields separately
 ```
 
+With the optional secret key enabled, both subkeys are derived from the master key and the secret key together:
+
+```
+HKDF(master key || secret key, "vault/enc/v2")  ─► encryption key
+HKDF(master key || secret key, "vault/auth/v2") ─► auth hash
+```
+
 Changing the master password re-encrypts only the user key. Nothing else changes, so a password change is instant and does not touch shared data.
 
 ### Sealing a key to a recipient
@@ -90,11 +97,27 @@ The server never holds unwrapped org or project keys. It only stores which wrapp
 
 ## 5. Authentication
 
-1. **Prelogin.** The client sends the email and receives the salt and KDF parameters. For unknown emails the server returns deterministic fake parameters with the same shape, so prelogin does not reveal whether an account exists.
+1. **Prelogin.** The client sends the email and receives the salt and KDF parameters. For unknown emails the server returns deterministic fake parameters with the same shape, so prelogin does not reveal whether an account exists (accounts with a secret key are the exception, see below).
 2. **Login.** The client derives the auth hash and sends it. The server compares it with the stored scrypt verifier in constant time. The master password and the master key never leave the device.
 3. **Second factor.** Optional TOTP (RFC 6238, SHA-1, 6 digits, ±1 step); a code is accepted once per time step. Users choose whether the code is asked on every sign-in or only from addresses they have not signed in from before. Teams can require 2FA from every member. Backup codes are stored hashed. The TOTP secret itself is encrypted in the database with AES-256-GCM under a server key that is kept outside the database (an environment variable) and bound to the user ID, so a database copy alone does not reveal it.
 4. **Brute force.** Failed logins are counted per account and per source address, so an attacker cannot lock the owner out by guessing from elsewhere. Endpoints are rate-limited.
 5. **Sessions.** A signed token plus a server-side record. Users see and revoke their sessions; sessions end after 30 minutes of inactivity; logout deletes the record.
+
+### Secret key (optional)
+
+A secret key is 20 random bytes generated on the user's device, shown as `SK-` followed by 32 characters. It is mixed into the key derivation (section 4) and is needed once on every new device.
+
+- **What the server stores.** A 6-character identifier derived from the key with HKDF, used to catch typing mistakes, and the key encrypted with the user key, so that devices that are already signed in receive it without any typing. Neither helps to guess the master password.
+- **Where it lives on a device.** In the local storage of the app, in plain form, until the account is removed from that device.
+- **Downgrade.** If a device remembers a secret key and the server claims the account has none, the client sends nothing derived from the password until the user confirms that they turned the key off. The same applies to recovery.
+- **Loss.** The recovery key still restores access and brings the secret key back. Enabling requires an existing recovery key.
+
+Limits:
+
+- The user key is re-wrapped, not replaced. A database copy taken **before** the secret key was enabled still allows guessing the old master password, and with it the user key.
+- A device that has never seen the secret key cannot tell a malicious server that claims it is not needed. Signing in with the QR code avoids this.
+- Prelogin returns the identifier, so it reveals that an account with a secret key exists.
+- It does not protect against malware on the device or against a server that serves malicious code.
 
 ### Device unlock (PIN, passkey, "remember this device")
 
@@ -117,6 +140,8 @@ A recovery key is 20 random bytes shown to the user once, encoded in a 32-charac
 
 **Browser extension.** Autofills credentials. To survive browser restarts without asking for the master password, it stores session state on disk encrypted with a random key, and that key is kept on the server, bound to the extension's session. The local file alone does not decrypt; revoking the session from any device makes it useless.
 
+**Website passkeys.** The extension creates ES256 (P-256) passkeys for websites and stores the private key in the encrypted secret part of an item. The extension's background process takes the site address from the browser, not from the page, checks that the requested domain belongs to it, and signs only after a click in the extension's own window. An unlocked vault plus that click is reported to the site as user verification; there is no separate biometric check. Anyone who can view the item can sign in with its passkey.
+
 **Telegram Mini App.** The vault button in the bot opens the regular web app inside Telegram's built-in browser. Decryption happens there, on the user's device. The bot receives only Telegram identifiers and support messages. Linking an account to Telegram is confirmed with the phone number in the bot. Telegram sign-in verifies Telegram's signed init data (HMAC-SHA-256 per Telegram's specification, at most 24 hours old) to identify the account instead of an email, then requires the master password and, if 2FA is on, the same TOTP check as a regular sign-in. The server-code exposure from section 2 applies to the Mini App.
 
 **One-time secret links.** The secret is encrypted in the browser with a random key that is placed in the link after `#`. Browsers never send this part to the server. The server stores ciphertext with an expiry and deletes it on the first open.
@@ -132,6 +157,7 @@ The server cannot decrypt contents, but it does see:
 - account emails, sign-in times and addresses, session devices;
 - team membership, roles, permissions, and which projects exist (as IDs, not names);
 - the number of items per project, their sizes, creation and update times;
+- which items hold a 2FA key or website passkeys (a flag and a random tag, not the site or the account);
 - the activity log: who opened, copied or changed which item ID and when (labels in the log are encrypted with the org key);
 - for Telegram users: Telegram ID, name, username and phone number if shared.
 
@@ -176,6 +202,7 @@ See `SECURITY.md` in any of the repositories. Please do not open public issues f
 |---|---|
 | `user/key/v1` | user key under the password-derived key |
 | `user/key/recovery/v1` | user key under the recovery key |
+| `user/secret-key/v1` | secret key under the user key |
 | `user/private-key/v1` | user private key under the user key |
 | `org-key\|<org>\|<user>` | org key sealed to a member |
 | `project-key\|<project>\|<user>` | project key sealed to a member |
