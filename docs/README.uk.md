@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/banner.png" alt="Passtuck на телефоні та в браузері" width="100%">
+  <img src="assets/banner.png" alt="Passtuck на телефоні та в браузері" width="100%">
 </p>
 
 <p align="center">
@@ -8,7 +8,7 @@
 </p>
 
 <p align="center">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-8b74e8" alt="Ліцензія: AGPL-3.0"></a>
+  <a href="../LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-8b74e8" alt="Ліцензія: AGPL-3.0"></a>
   <a href="https://www.bestpractices.dev/projects/18617"><img src="https://www.bestpractices.dev/projects/18617/badge" alt="OpenSSF Best Practices"></a>
   <img src="https://img.shields.io/badge/react-18-8b74e8" alt="React 18">
   <img src="https://img.shields.io/badge/typescript-5-8b74e8" alt="TypeScript">
@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  <a href="README.md">English</a> · <b>Українська</b>
+  <a href="../README.md">English</a> · <b>Українська</b>
 </p>
 
 <p align="center">
@@ -37,7 +37,7 @@ Passtuck зберігає паролі, сервери, SSH-ключі й нот
 | Передача ключів учасникам команди | ECDH P-256 + ML-KEM-768 (постквантовий гібрид) |
 | Ключ відновлення | 160 випадкових біт, HKDF |
 
-Код — у [`src/core`](src/core). Крім Web Crypto API, він залежить лише від `hash-wasm` (Argon2id) і `@noble/post-quantum` (ML-KEM).
+Код — у [`src/core`](../src/core). Крім Web Crypto API, він залежить лише від `hash-wasm` (Argon2id) і `@noble/post-quantum` (ML-KEM).
 
 ## Локальний запуск
 
@@ -93,6 +93,6 @@ test/             Юніт- і наскрізні тести
 
 Copyright © 2026 Passtuck.
 
-Passtuck поширюється за ліцензією [GNU Affero General Public License v3.0](LICENSE). Його можна використовувати, вивчати, змінювати й поширювати, зокрема запускати як сервіс. Якщо ви надаєте змінену версію іншим людям через мережу, ви маєте запропонувати їм її вихідний код на тих самих умовах. Юридично чинним є англійський текст ліцензії.
+Passtuck поширюється за ліцензією [GNU Affero General Public License v3.0](../LICENSE). Його можна використовувати, вивчати, змінювати й поширювати, зокрема запускати як сервіс. Якщо ви надаєте змінену версію іншим людям через мережу, ви маєте запропонувати їм її вихідний код на тих самих умовах. Юридично чинним є англійський текст ліцензії.
 
 Назва «Passtuck» і логотип — торговельні марки проєкту, ліцензія на код на них не поширюється. Публічний форк або сервіс має називатися інакше.

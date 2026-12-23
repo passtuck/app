@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  <b>English</b> · <a href="README.uk.md">Українська</a>
+  <b>English</b> · <a href="docs/README.uk.md">Українська</a>
 </p>
 
 <p align="center">
@@ -83,11 +83,11 @@ test/             Unit and end-to-end tests
 
 ## Contributing
 
-Bug reports, ideas and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md).
+Bug reports, ideas and pull requests are welcome. See [CONTRIBUTING.md](docs/CONTRIBUTING.md) and the [Code of Conduct](docs/CODE_OF_CONDUCT.md).
 
 ## Security
 
-Please do not report vulnerabilities in public issues. See [SECURITY.md](SECURITY.md) for how to report them privately.
+Please do not report vulnerabilities in public issues. See [SECURITY.md](docs/SECURITY.md) for how to report them privately.
 
 ## License
 
