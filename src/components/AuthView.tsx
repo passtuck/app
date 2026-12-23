@@ -5,6 +5,9 @@ import { APP_NAME, MIN_MASTER_PASSWORD } from '../config';
 import { markTour } from '../tour';
 import { t } from '../i18n';
 import { deleteUnlock, forgetAccount, getUnlock, rememberedAccounts, rememberedEmail, rememberEmail, type UnlockRecord } from '../persist';
+import { unreachable } from '../offline';
+import { deleteCopy, hasCopy } from '../offlineStore';
+import { openOffline, serverReachable } from '../offlineVault';
 import { unlockWithDevice } from '../unlock';
 import { BannedError, completeLogin, normalizeEmail, prepareLogin, signUp, telegramLogin, type PreparedLogin, type Session } from '../session';
 import { telegramInitData } from '../telegram';
@@ -117,6 +120,7 @@ export function AuthView({
   const [localNotice, setLocalNotice] = useState<string | null>(null);
   const [useBackup, setUseBackup] = useState(false);
   const [serverDown, setServerDown] = useState(false);
+  const [saved, setSaved] = useState(false);
   const [siteKey, setSiteKey] = useState<string | null>(null);
   const [captcha, setCaptcha] = useState('');
   const [captchaRun, setCaptchaRun] = useState(0);
@@ -131,10 +135,20 @@ export function AuthView({
 
   useEffect(() => {
     if (!window.desktop) return;
-    fetch(apiBase() + '/api/health')
-      .then((r) => setServerDown(!r.ok))
-      .catch(() => setServerDown(true));
-  }, []);
+    let alive = true;
+    let timer = 0;
+    const check = async () => {
+      const up = await serverReachable();
+      if (!alive) return;
+      setServerDown(!up);
+      if (!up) timer = window.setTimeout(check, 10_000);
+    };
+    void check();
+    return () => {
+      alive = false;
+      window.clearTimeout(timer);
+    };
+  }, [serverDown]);
   useEffect(() => clearScannedSecretKey, []);
   const prepared = useRef<PreparedLogin | null>(null);
   const [tg, setTg] = useState<{ email: string; salt: string; kdf: KdfParams; secretKeyId?: string | null } | null>(null);
@@ -168,6 +182,17 @@ export function AuthView({
   }, [invite]);
 
   const unlocking = mode === 'login' && account !== null;
+  const loginEmail = normalizeEmail(unlocking ? account! : email);
+  const local = mode === 'login' && serverDown && saved;
+
+  useEffect(() => {
+    let alive = true;
+    setSaved(false);
+    if (loginEmail) hasCopy(loginEmail).then((ok) => alive && setSaved(ok));
+    return () => {
+      alive = false;
+    };
+  }, [loginEmail]);
 
   const resetPrepared = () => {
     prepared.current = null;
@@ -238,6 +263,7 @@ export function AuthView({
   function forget(e: string) {
     forgetAccount(e);
     void deleteUnlock(e);
+    void deleteCopy(e);
     forgetMeCookie(e);
     setAccounts(rememberedAccounts());
   }
@@ -264,7 +290,8 @@ export function AuthView({
         } catch (err) {
           if (alive) {
             setDevice(null);
-            if (!(err instanceof ApiError && err.code === 'unlock_revoked')) setError(errorMessage(err));
+            if (unreachable(err)) setServerDown(true);
+            if (!(err instanceof ApiError && err.code === 'unlock_revoked') && !(unreachable(err) && (await hasCopy(rec.email)))) setError(errorMessage(err));
           }
         } finally {
           if (alive) setAutoOpening(false);
@@ -290,7 +317,10 @@ export function AuthView({
       if (err instanceof ApiError && err.code === 'unlock_revoked') {
         setDevice(null);
         setError(t('auth.unlockRevoked'));
-      } else setError(errorMessage(err));
+      } else {
+        if (unreachable(err)) setServerDown(true);
+        if (!(unreachable(err) && saved)) setError(errorMessage(err));
+      }
     } finally {
       setBusy(null);
     }
@@ -305,8 +335,7 @@ export function AuthView({
   async function submit(e?: FormEvent, retried = false): Promise<void> {
     e?.preventDefault();
     setError(null);
-    const loginEmail = unlocking ? account! : email;
-    const input = keyInput.current?.email === normalizeEmail(loginEmail) ? keyInput.current : undefined;
+    const input = keyInput.current?.email === loginEmail ? keyInput.current : undefined;
     const registering = mode === 'register';
     let sentCaptcha = false;
     try {
@@ -330,14 +359,33 @@ export function AuthView({
         onUnlocked(session);
         return;
       }
-      if (!prepared.current) {
-        setBusy(t('auth.busyChecking'));
-        prepared.current = await prepareLogin(loginEmail, password, input);
+      const openCopy = async () => {
+        setBusy(t('auth.busyOpening'));
+        const session = await openOffline(loginEmail, password, input);
+        if (!session) return false;
+        rememberEmail(session.email);
+        setPassword('');
         setAskKey(null);
+        prepared.current = null;
+        onUnlocked(session);
+        return true;
+      };
+      if (local && (await openCopy())) return;
+      let prep: PreparedLogin;
+      let session: Session;
+      try {
+        if (!prepared.current) {
+          setBusy(t('auth.busyChecking'));
+          prepared.current = await prepareLogin(loginEmail, password, input);
+          setAskKey(null);
+        }
+        setBusy(t('auth.busyOpening'));
+        prep = prepared.current;
+        session = await completeLogin(prep, needTotp ? totp.trim() : undefined);
+      } catch (err) {
+        if (!registering && unreachable(err) && (await openCopy())) return;
+        throw err;
       }
-      setBusy(t('auth.busyOpening'));
-      const prep = prepared.current;
-      const session = await completeLogin(prep, needTotp ? totp.trim() : undefined);
       rememberEmail(session.email);
       setPassword('');
       prepared.current = null;
@@ -379,7 +427,7 @@ export function AuthView({
         setNeedTotp(true);
       } else {
         setError(errorMessage(err));
-        if (err instanceof ApiError && err.code === 'network_error') setServerDown(true);
+        if (unreachable(err)) setServerDown(true);
         if (err instanceof ApiError && err.code === 'invalid_totp') setTotp('');
         else resetPrepared();
       }
@@ -398,6 +446,7 @@ export function AuthView({
       )}
       {inviteError && <p className="callout warn">{inviteError}</p>}
       {scanned && normalizeEmail(email) === scanned.email && !account && <p className="callout ok">{t('sk.scanned')}</p>}
+      {local && <p className="callout">{t('offline.login')}</p>}
       {tg && account === tg.email && !device && <p className="callout ok">{t('auth.telegram')}</p>}
     </>
   );
@@ -411,6 +460,7 @@ export function AuthView({
           setError(null);
         }}
         onDone={(em) => {
+          void deleteCopy(em);
           setRecovering(false);
           setError(null);
           setMode('login');
@@ -578,7 +628,7 @@ export function AuthView({
     );
   }
 
-  if (unlocking && (autoOpening || device)) {
+  if (unlocking && !local && (autoOpening || device)) {
     const pin = device?.method === 'pin';
     const oneClick = device?.method === 'none' || device?.method === 'passkey';
     return (
@@ -826,7 +876,7 @@ export function AuthView({
           )}
         </p>
 
-        {window.desktop && serverDown && <ServerSetting />}
+        {window.desktop && serverDown && !local && <ServerSetting />}
       </form>
     </main>
   );

@@ -2,6 +2,7 @@ import { aad, createAccount, deriveLogin, newSharedKey, secretKeyId, unlockAccou
 import { api, ApiError } from './api';
 import { getLocale, t } from './i18n';
 import { signupPage } from './signupPage';
+import { deleteStaleCopy } from './offlineStore';
 import { storeSecretKey } from './persist';
 import { resolveSecretKey, type SecretKeyInput } from './secretKey';
 
@@ -12,6 +13,7 @@ export interface Session {
   userKey?: CryptoKey;
   privateKey: PrivateKey;
   publicKey: string;
+  protectedPrivateKey?: string;
   salt: string;
   kdf: KdfParams;
   protectedKey: string;
@@ -32,7 +34,7 @@ export async function upgradeKeys(
   userKey: CryptoKey,
   publicKey: string,
   protectedPrivateKey: string,
-): Promise<{ publicKey: string; privateKey: PrivateKey } | null> {
+): Promise<{ publicKey: string; privateKey: PrivateKey; protectedPrivateKey: string } | null> {
   try {
     const keys = await upgradeUserKeys(userKey, publicKey, protectedPrivateKey);
     if (!keys) return null;
@@ -74,6 +76,7 @@ const withId = async (secretKey: string | null) => (secretKey ? { secretKeyId: a
 export async function prepareLogin(email: string, password: string, input?: SecretKeyInput): Promise<PreparedLogin> {
   email = normalizeEmail(email);
   const { salt, kdf, secretKeyId: id } = await api.prelogin(email);
+  await deleteStaleCopy(email, salt);
   const secretKey = await resolveSecretKey(email, id, input);
   const { encKey, authHash } = await deriveLogin(password, salt, kdf, secretKey);
   return { email, salt, kdf, encKey, authHash, secretKey };
@@ -91,6 +94,7 @@ export async function completeLogin(p: PreparedLogin, totp?: string): Promise<Se
     userKey,
     privateKey: up?.privateKey ?? privateKey,
     publicKey: up?.publicKey ?? res.publicKey,
+    protectedPrivateKey: up?.protectedPrivateKey ?? res.protectedPrivateKey,
     salt: p.salt,
     kdf: p.kdf,
     protectedKey: res.protectedKey,
@@ -122,6 +126,7 @@ export async function telegramLogin(
     userKey,
     privateKey: up?.privateKey ?? privateKey,
     publicKey: up?.publicKey ?? res.publicKey,
+    protectedPrivateKey: up?.protectedPrivateKey ?? res.protectedPrivateKey,
     salt,
     kdf,
     protectedKey: res.protectedKey,

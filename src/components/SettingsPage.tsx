@@ -1,4 +1,3 @@
-import { fingerprint } from '../core/index.js';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { api, errorMessage, UserError, type DesktopSettings } from '../api';
 import { APP_BUILD, APP_NAME, MIN_MASTER_PASSWORD } from '../config';
@@ -17,6 +16,7 @@ import { TwoFactorSetup } from './TwoFactorSetup';
 import { UserAvatar } from './UserAvatar';
 import { Select } from './Select';
 import { StrengthMeter } from './StrengthMeter';
+import { offlineEnabled, setOfflineEnabled } from '../offlineStore';
 import { AUTO_LOCK_CHOICES, setAutoLockMinutes, useAutoLockMinutes } from '../autolock';
 import { Dialog } from './Dialog';
 import type { UnlockMethod } from '../persist';
@@ -263,12 +263,7 @@ function TelegramBlock({ session }: { session: Session }) {
 
 function ProfileSection({ session, version, onChanged }: { session: Session; version: number | null; onChanged: (v: number | null) => void }) {
   const locale = useLocale();
-  const [print, setPrint] = useState('');
   const { run, status } = useAction();
-
-  useEffect(() => {
-    fingerprint(session.publicKey).then(setPrint);
-  }, [session]);
 
   const changeLocale = (value: string) => {
     if (!isLocale(value)) return;
@@ -302,11 +297,6 @@ function ProfileSection({ session, version, onChanged }: { session: Session; ver
             </label>
             <Select id="set-lang" className="gh-select" value={locale} onChange={changeLocale} options={LOCALES.map((l) => ({ value: l.id, label: l.label }))} />
             <p className="gh-note">{t('set.languageHint')}</p>
-          </div>
-          <div className="gh-field">
-            <span className="gh-label">{t('set.fingerprint')}</span>
-            <code className="gh-code">{print || '…'}</code>
-            <p className="gh-note">{t('set.fingerprintHint')}</p>
           </div>
           {status}
         </div>
@@ -878,6 +868,7 @@ function AppearanceSection({ token, showIcons, onChange }: { token: string; show
 function DesktopSection() {
   const bridge = window.desktop!;
   const [prefs, setPrefs] = useState<DesktopSettings | null>(null);
+  const [offline, setOffline] = useState(offlineEnabled);
 
   useEffect(() => {
     let alive = true;
@@ -932,6 +923,17 @@ function DesktopSection() {
           )}
         </>
       )}
+      <Sub>{t('offline.title')}</Sub>
+      <Toggle
+        id="set-offline"
+        title={t('offline.toggle')}
+        hint={t('offline.toggleHint')}
+        checked={offline}
+        onChange={(v) => {
+          setOffline(v);
+          setOfflineEnabled(v).catch(() => setOffline(offlineEnabled()));
+        }}
+      />
       {bridge.updates && (
         <>
           <Sub>{t('desk.updates')}</Sub>

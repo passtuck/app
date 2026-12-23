@@ -1,4 +1,4 @@
-import { aad, seal, TEMPLATES, type ItemType } from '../core/index.js';
+import { aad, cardDigits, formatCardNumber, formatExpiry, luhnValid, seal, TEMPLATES, type FieldDef, type ItemType } from '../core/index.js';
 import { useEffect, useState, type FormEvent } from 'react';
 import { api, errorMessage, UserError } from '../api';
 import { APP_NAME } from '../config';
@@ -21,6 +21,16 @@ interface Entry {
   name: string;
   fields: Record<string, string>;
 }
+
+function format(f: FieldDef, value: string, previous: string): string {
+  if (f.kind === 'cardNumber') return formatCardNumber(value);
+  if (f.kind === 'expiry') return formatExpiry(value, previous);
+  if (f.kind === 'code') return cardDigits(value).slice(0, f.key === 'cvv' ? 4 : 8);
+  return value;
+}
+
+const NUMERIC = new Set<FieldDef['kind']>(['cardNumber', 'expiry', 'code']);
+const badCard = (f: FieldDef, value: string) => f.kind === 'cardNumber' && cardDigits(value).length >= 13 && !luhnValid(value);
 
 export function RequestPage({ id, token }: { id: string; token: string }) {
   const [info, setInfo] = useState<Info | null>(null);
@@ -102,13 +112,15 @@ export function RequestPage({ id, token }: { id: string; token: string }) {
                       />
                     ) : (
                       <input
-                        type={f.kind === 'password' ? 'password' : 'text'}
+                        type={f.kind === 'password' || f.kind === 'code' ? 'password' : 'text'}
+                        inputMode={NUMERIC.has(f.kind) ? 'numeric' : undefined}
                         autoComplete="off"
                         placeholder={fieldPlaceholder(f)}
                         value={entry.fields[f.key] ?? ''}
-                        onChange={(e) => update(idx, { fields: { ...entry.fields, [f.key]: e.target.value } })}
+                        onChange={(e) => update(idx, { fields: { ...entry.fields, [f.key]: format(f, e.target.value, entry.fields[f.key] ?? '') } })}
                       />
                     )}
+                    {badCard(f, entry.fields[f.key] ?? '') && <span className="field-warn">{t('card.badNumber')}</span>}
                   </label>
                 ))}
               </section>

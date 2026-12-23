@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
   encryptBytes,
-  fingerprint,
   fromB64,
   generateKeyPair,
   generateUserKeys,
@@ -61,7 +60,6 @@ describe('постквантовая гибридная схема', () => {
     const up = await upgradeUserKeys(legacy.userKey, legacy.publicKey, legacy.protectedPrivateKey);
     expect(up).not.toBeNull();
     expect(up!.publicKey.split('.')[1]).toBe(legacy.publicKey);
-    expect(await fingerprint(up!.publicKey)).toBe(await fingerprint(legacy.publicKey));
 
     const priv = await unlockPrivateKey(legacy.userKey, up!.protectedPrivateKey);
     expect([...(await unseal(priv, oldSealed, 'k'))]).toEqual([4, 2]);

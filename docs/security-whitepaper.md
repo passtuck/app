@@ -136,7 +136,16 @@ A recovery key is 20 random bytes shown to the user once, encoded in a 32-charac
 
 **Web app.** React single-page app, all cryptography in `src/core/` on WebCrypto. Decrypted data lives only in memory; the vault locks automatically after inactivity.
 
-**Desktop app.** Electron, with the same web client bundled into the package rather than loaded from the server. Release builds are published from the public repository and update themselves. Offline mode keeps an encrypted copy of the vault locally; it is decrypted with the same keys as online.
+**Desktop app.** Electron, with the same web client bundled into the package rather than loaded from the server. Release builds are published from the public repository and update themselves. Offline mode keeps an encrypted copy of the entries the user can access, together with the encrypted user key, on the computer. Names, folder structure and entries are sealed once more with the user key, so the file shows only the account email, KDF parameters and the time of the last sync.
+
+Opening the copy without a connection has weaker guarantees than signing in online, because no server takes part:
+
+- the master password (and the secret key, if enabled) is the only check: no 2FA, no attempt limit. Someone who steals the file can guess offline at one Argon2id evaluation per guess;
+- the secret key is stored on the same computer, so it does not protect against theft of that computer;
+- a removed member keeps the last copy until their app next contacts the server. The offboarding report lists every entry in the folders they had access to for this reason;
+- offline views are recorded locally and sent to the activity log on reconnect. A modified client can skip this. The log also records once a day that a member's app saved a copy.
+
+The copy is view-only, the app refuses to open it after 30 days without contact with the server, and it can be turned off per computer.
 
 **Browser extension.** Autofills credentials. To survive browser restarts without asking for the master password, it stores session state on disk encrypted with a random key, and that key is kept on the server, bound to the extension's session. The local file alone does not decrypt; revoking the session from any device makes it useless.
 

@@ -216,10 +216,3 @@ export async function unseal(privateKey: PrivateKey, sealed: string, aad: string
     pqShared?.fill(0);
   }
 }
-
-export async function fingerprint(publicKey: string): Promise<string> {
-  const { spki } = parsePublicKey(publicKey);
-  const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', buf(spki)));
-  const hex = [...hash.subarray(0, 10)].map((b) => b.toString(16).padStart(2, '0')).join('');
-  return hex.toUpperCase().match(/.{4}/g)!.join(' ');
-}

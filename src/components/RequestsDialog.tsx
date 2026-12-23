@@ -1,9 +1,9 @@
-import { ITEM_TYPES, splitFields, TEMPLATES, type ItemType } from '../core/index.js';
+import { ITEM_TYPES, TEMPLATES, type ItemType } from '../core/index.js';
 import { useEffect, useState } from 'react';
 import { api, errorMessage, UserError, type RequestRow } from '../api';
 import { copySecret } from '../hooks';
 import type { Session } from '../session';
-import { createRequestLink, decryptSubmission, saveItem, type ProjectNode, type Submission } from '../workspace';
+import { createRequestLink, decryptSubmission, saveItem, submittedItem, type ProjectNode, type Submission } from '../workspace';
 import { Dialog } from './Dialog';
 import { Icon, type IconName } from './Icon';
 import { fmtDate, t, tp, typeLabel } from '../i18n';
@@ -64,17 +64,7 @@ export function RequestsDialog({
       if (!preview) return;
       for (const it of preview.data.items) {
         if (!TEMPLATES[it.type]) continue;
-        const { meta, secret } = splitFields(it.type, it.fields ?? {});
-        await saveItem(
-          session,
-          project,
-          {
-            id: crypto.randomUUID(),
-            meta: { type: it.type, name: String(it.name || typeLabel(it.type)).slice(0, 200), fields: meta, secretKeys: Object.keys(secret), hasNotes: !!(it.notes || preview.data.comment) },
-            secret: { fields: secret, notes: [it.notes, preview.data.comment].filter(Boolean).join('\n\n') },
-          },
-          { isNew: true, rotated: false },
-        );
+        await saveItem(session, project, { id: crypto.randomUUID(), ...submittedItem(it, preview.data.comment) }, { isNew: true, rotated: false });
       }
       await api.closeRequest(session.token, preview.row.id, 'imported');
       setPreview(null);

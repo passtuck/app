@@ -11,6 +11,7 @@ import {
   type KdfParams,
 } from './core/index.js';
 import { api, ApiError, type SecretKeyChange } from './api';
+import { deleteCopy, updateCopyCredentials } from './offlineStore';
 import { pendingSecretKey, storedSecretKey, storePendingSecretKey, storeSecretKey } from './persist';
 import type { Session } from './session';
 
@@ -87,6 +88,7 @@ export async function changePassword(session: Session, password: string, next: s
   raw.fill(0);
   const change = await changeMasterPassword({ password, ...current }, next);
   await api.changePassword(session.token, { ...change, ...(current.secretKey ? { secretKeyId: await secretKeyId(current.secretKey) } : {}) });
+  await deleteCopy(session.email);
 }
 
 export interface PreparedSecretKey {
@@ -129,6 +131,8 @@ async function applied(session: Session, change: SecretKeyChange): Promise<boole
   }
 }
 
+const copyCredentials = ({ salt, kdf, protectedKey, secretKeyId: id }: SecretKeyChange) => ({ salt, kdf, protectedKey, secretKeyId: id });
+
 export async function enableSecretKey(session: Session, p: PreparedSecretKey): Promise<void> {
   storePendingSecretKey(session.email, p.key);
   try {
@@ -141,6 +145,7 @@ export async function enableSecretKey(session: Session, p: PreparedSecretKey): P
     }
   }
   storeSecretKey(session.email, p.key);
+  await updateCopyCredentials(session.email, copyCredentials(p.change));
 }
 
 export async function disableSecretKey(session: Session, password: string): Promise<void> {
@@ -151,6 +156,7 @@ export async function disableSecretKey(session: Session, password: string): Prom
     if (!(await applied(session, change))) throw e;
   }
   storeSecretKey(session.email, null);
+  await updateCopyCredentials(session.email, copyCredentials(change));
 }
 
 export async function revealSecretKey(session: Session, password: string): Promise<string> {

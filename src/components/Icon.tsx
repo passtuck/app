@@ -73,6 +73,7 @@ const PATHS = {
       <circle cx="9" cy="17" r="2" />
     </>
   ),
+  offline: <path d="M7 18.5h10.2M19.6 17.3a4 4 0 0 0-2.1-7.3A6 6 0 0 0 9 6.6M6.6 8.9A4.8 4.8 0 0 0 7 18.5M4 4l16 16" />,
   refresh: <path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5" />,
   close: <path d="M6 6l12 12M18 6 6 18" />,
   back: <path d="M19 12H5M11 6l-6 6 6 6" />,

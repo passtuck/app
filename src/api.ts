@@ -1,6 +1,6 @@
 import type { ItemType, KdfParams } from './core/index.js';
 import { t, type Key } from './i18n';
-import { cached } from './offline';
+import { cached, noteOffline, OFFLINE_TOKEN, reportNetwork, unreachable } from './offline';
 import type { ThemePref } from './theme';
 
 declare global {
@@ -137,6 +137,7 @@ export const apiBase = (): string => apiBaseOverride ?? window.desktop?.apiBase 
 export const publicBase = (): string => window.desktop?.apiBase ?? location.origin;
 
 async function request<T>(method: string, path: string, opts: { body?: unknown; token?: string } = {}): Promise<T> {
+  if (opts.token === OFFLINE_TOKEN) throw new ApiError(0, 'network_error');
   const headers: Record<string, string> = {};
   if (opts.body !== undefined) headers['content-type'] = 'application/json';
   if (opts.token) headers.authorization = `Bearer ${opts.token}`;
@@ -148,6 +149,7 @@ async function request<T>(method: string, path: string, opts: { body?: unknown; 
       body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
     });
   } catch {
+    reportNetwork(false);
     throw new ApiError(0, 'network_error');
   }
   const data = (await res.json().catch(() => ({}))) as { error?: string };
@@ -275,6 +277,25 @@ export interface ItemRow {
   updatedAt: string;
   pending: PendingInfo | null;
   hasTotp?: boolean;
+}
+
+export interface OfflineRow {
+  id: string;
+  projectId: string;
+  meta?: string;
+  secret?: string;
+  rotateAfter: string | null;
+  createdAt: string;
+  updatedAt: string;
+  hasTotp: boolean;
+}
+
+export interface OfflineEvent {
+  itemId: string;
+  type: 'reveal' | 'copy' | 'open';
+  action?: RevealPurpose['action'];
+  field?: string;
+  at: string;
 }
 
 export interface Grant {
@@ -633,9 +654,20 @@ export const api = {
   rotationOk: (token: T, id: string) => request<{ ok: true }>('POST', `/api/items/${id}/rotation-ok`, { token, body: {} }),
   deleteItem: (token: T, id: string, label?: string) => request<{ ok: true; pending?: boolean; changeId?: string }>('DELETE', `/api/items/${id}`, { token, body: { label } }),
   revealSecret: (token: T, id: string, purpose: RevealPurpose) =>
-    cached(`secret:${id}`, () => request<{ secret: string }>('GET', `/api/items/${id}/secret?${new URLSearchParams(purpose)}`, { token })),
+    cached(
+      `secret:${id}`,
+      () => request<{ secret: string }>('GET', `/api/items/${id}/secret?${new URLSearchParams(purpose)}`, { token }),
+      () => noteOffline({ itemId: id, type: 'reveal', ...purpose }),
+    ),
   itemEvent: (token: T, id: string, body: { action: 'copy' | 'open'; field: string }) =>
-    request<{ ok: true }>('POST', `/api/items/${id}/events`, { token, body }),
+    request<{ ok: true }>('POST', `/api/items/${id}/events`, { token, body }).catch((err) => {
+      if (unreachable(err)) noteOffline({ itemId: id, type: body.action, field: body.field });
+      throw err;
+    }),
+  offlineCopy: (token: T, orgId: string, since?: string) =>
+    request<{ items: OfflineRow[] }>('POST', `/api/orgs/${orgId}/offline`, { token, body: since ? { since } : {} }),
+  offlineEvents: (token: T, orgId: string, events: OfflineEvent[]) =>
+    request<{ ok: true }>('POST', `/api/orgs/${orgId}/offline/events`, { token, body: { events } }),
 
   createRequest: (
     token: T,
@@ -680,6 +712,7 @@ const KNOWN = new Set([
   'invalid_totp',
   'email_taken',
   'network_error',
+  'offline_expired',
   'unauthorized',
   'invalid_request',
   'rate_limited',
@@ -722,6 +755,7 @@ const KNOWN = new Set([
 export type ServerEvent = { type: 'orgs' } | { type: 'org'; orgId: string } | { type: 'sessions' } | { type: 'favorites' } | { type: 'ban' };
 
 export function subscribeEvents(token: T, onEvent: (e: ServerEvent) => void, onReconnect: () => void): () => void {
+  if (token === OFFLINE_TOKEN) return () => {};
   let stopped = false;
   let ctrl: AbortController | null = null;
   let first = true;

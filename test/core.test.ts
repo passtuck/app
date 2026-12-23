@@ -8,7 +8,6 @@ import {
   deriveLogin,
   encryptBytes,
   encryptJSON,
-  fingerprint,
   generatePassword,
   importAesKey,
   newSharedKey,
@@ -102,12 +101,6 @@ describe('общие ключи (организация, проект)', () => {
     expect(await decryptJSON(opened.key, secret, aad.itemSecret('i1'))).toEqual({ password: 's3cret' });
   });
 
-  it('отпечаток ключа стабилен и читаем', async () => {
-    const acc = await createAccount('fingerprint pw', FAST);
-    const fp = await fingerprint(acc.publicKey);
-    expect(fp).toMatch(/^[0-9A-F]{4}( [0-9A-F]{4}){4}$/);
-    expect(await fingerprint(acc.publicKey)).toBe(fp);
-  });
 });
 
 describe('TOTP', () => {

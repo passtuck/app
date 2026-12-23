@@ -18,6 +18,9 @@ import type { Session } from './session';
 import { currentCredentials } from './secretKey';
 import { getLocale, isLocale, localeFromSite, setLocale, t, useLocale, type Key } from './i18n';
 import { api } from './api';
+import { OFFLINE_TOKEN } from './offline';
+import { deleteCopy } from './offlineStore';
+import { forgetOfflineLogin } from './offlineVault';
 import { getThemePref, isThemePref, setThemePref } from './theme';
 import { isLinkRequest, type LinkRequest } from './extensionLink';
 import { hasPendingCode, resetPromo, startsWithSignup, syncPromo } from './promo';
@@ -154,6 +157,7 @@ export function App() {
     setOthers([]);
     void clearSession();
     resetPromo();
+    forgetOfflineLogin();
   }, []);
   const switchAccount = useCallback(
     (intent: AuthIntent) => {
@@ -218,11 +222,12 @@ export function App() {
           />
         ) : session ? (
           <Workspace
-            key={session.userId}
+            key={session.token === OFFLINE_TOKEN ? `${session.userId}:offline` : session.userId}
             session={session}
             invite={invite}
             onInviteHandled={() => setInvite(null)}
             onLock={lock}
+            onSignedIn={unlock}
             onPasswordChanged={passwordChanged}
             onSwitchAccount={switchAccount}
             openAccounts={others.map((o) => o.email)}
@@ -237,6 +242,7 @@ export function App() {
             openAccounts={others.map((o) => o.email)}
             onResume={resume}
             onBanned={(b) => {
+              void deleteCopy(b.email);
               setBanned(b);
               navigate('/blocked', true);
             }}

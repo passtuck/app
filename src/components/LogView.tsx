@@ -50,6 +50,7 @@ const ACTIONS: Record<string, IconName> = {
   'org.updated': 'settings',
   'org.export': 'download',
   'org.audit': 'shield',
+  'org.offline': 'offline',
 };
 
 const REVEAL_ICON: Record<string, IconName> = {
@@ -335,6 +336,7 @@ export function LogView({ session, state, onBack }: { session: Session; state: O
                   </span>
                   <span className="note small">
                     {fmtDateTime(e.at)}
+                    {typeof (e.details as { offlineAt?: unknown }).offlineAt === 'string' && ` · ${t('log.offlineAt', { time: fmtDateTime((e.details as { offlineAt: string }).offlineAt) })}`}
                     {folder && !e.action.startsWith('project.') && ` · ${t('log.folder', { name: folder })}`}
                     {e.ip && ` · ${e.ip}`}
                   </span>

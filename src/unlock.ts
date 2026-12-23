@@ -114,6 +114,7 @@ export async function unlockWithDevice(rec: UnlockRecord, input: { pin?: string;
       userKey,
       privateKey: up?.privateKey ?? privateKey,
       publicKey: up?.publicKey ?? res.publicKey,
+      protectedPrivateKey: up?.protectedPrivateKey ?? res.protectedPrivateKey,
       salt: res.salt,
       kdf: res.kdf as KdfParams,
       protectedKey: res.protectedKey,

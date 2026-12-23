@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ApiError } from '../src/api';
-import { cached, enableOfflineCache, isOffline } from '../src/offline';
+import { cached, enableOfflineCache, isOffline, reportNetwork } from '../src/offline';
 
 describe('offline cache', () => {
   it('passes through until enabled', async () => {
@@ -14,7 +14,9 @@ describe('offline cache', () => {
     expect(isOffline()).toBe(false);
     expect(await cached('orgs', () => Promise.reject(new ApiError(0, 'network_error')))).toEqual(['a']);
     expect(isOffline()).toBe(true);
-    await expect(cached('orgs', () => Promise.reject(new ApiError(403, 'forbidden')))).rejects.toThrow('forbidden');
+    await expect(cached('other', () => Promise.reject(new ApiError(403, 'forbidden')))).rejects.toThrow('forbidden');
+    expect(await cached('orgs', async () => ['b'])).toEqual(['a']);
+    reportNetwork(true);
     expect(await cached('orgs', async () => ['b'])).toEqual(['b']);
     expect(isOffline()).toBe(false);
     enableOfflineCache({ get: async (k) => data.get(k), set: async (k, v) => void data.set(k, v) }, 'user-2');

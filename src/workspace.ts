@@ -20,7 +20,7 @@ import {
   type SharedKey,
 } from './core/index.js';
 import { api, publicBase, UserError, type PendingInfo, type OrgInfo, type RequestRow, type ResPerm, type RevealPurpose, type RoleInfo, type TeamPerm } from './api';
-import { t, type Key } from './i18n';
+import { t, typeLabel, type Key } from './i18n';
 import { passwordStrength } from './components/StrengthMeter';
 import type { Session } from './session';
 
@@ -65,6 +65,12 @@ export interface Submission {
 
 export const can = (org: OrgInfo | null | undefined, perm: TeamPerm) => !!org && org.perms.includes(perm);
 export const canIn = (node: { perms: ResPerm[] } | null | undefined, perm: ResPerm) => !!node && node.perms.includes(perm);
+
+export const readOnlyOrg = (org: OrgInfo): OrgInfo => ({ ...org, perms: [], pendingApprovals: 0 });
+
+const viewOnly = <T extends { perms: ResPerm[] }>(node: T): T => ({ ...node, perms: node.perms.filter((p) => p === 'view') });
+
+export const readOnlyState = (s: OrgState): OrgState => ({ ...s, org: readOnlyOrg(s.org), clients: s.clients.map(viewOnly), projects: s.projects.map(viewOnly) });
 
 export function roleName(r: { preset: string | null; name: string } | null | undefined): string {
   if (!r) return '';
@@ -272,6 +278,25 @@ export async function decryptSubmission(project: ProjectNode, r: RequestRow): Pr
   pkcs8.fill(0);
   const data = await unseal(privateKey, r.submission!, aad.requestSubmission(r.id));
   return JSON.parse(new TextDecoder().decode(data)) as Submission;
+}
+
+export function submittedItem(it: Submission['items'][number], comment?: string): { meta: ItemMeta; secret: ItemSecret } {
+  const { meta, secret } = splitFields(it.type, it.fields ?? {});
+  const notes = [it.notes, comment].filter(Boolean).join('\n\n');
+  const level = secret.password ? passwordStrength(secret.password) : null;
+  const card = it.type === 'card' ? cardSummary(secret.cardNumber ?? '') : null;
+  return {
+    meta: {
+      type: it.type,
+      name: String(it.name || typeLabel(it.type)).slice(0, 200),
+      fields: meta,
+      secretKeys: Object.keys(secret),
+      hasNotes: notes !== '',
+      ...(level ? { strength: { password: level } } : {}),
+      ...(card ? { card } : {}),
+    },
+    secret: { fields: secret, notes },
+  };
 }
 
 export function inviteLink(id: string, token: string) {

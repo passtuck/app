@@ -1,9 +1,11 @@
-import { fingerprint } from '../core/index.js';
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type FormEvent } from 'react';
 import { api, ApiError, errorMessage, subscribeEvents, type OrgInfo } from '../api';
 import { APP_NAME, CLIPBOARD_CLEAR_MS } from '../config';
 import { copySecret } from '../hooks';
 import { t } from '../i18n';
+import { OFFLINE_TOKEN, reportNetwork, useOffline } from '../offline';
+import { offlineEnabled } from '../offlineStore';
+import { attachOffline, serverReachable, signInAgain, syncOffline } from '../offlineVault';
 import type { Session } from '../session';
 import { AvatarContext, clearAvatars } from '../avatars';
 import { clearIcons, getShowIcons, IconContext, saveShowIcons } from '../siteIcons';
@@ -17,6 +19,8 @@ import {
   loadItems,
   moveItem,
   loadOrg,
+  readOnlyOrg,
+  readOnlyState,
   renameClient,
   runKeyTasks,
   sealLabel,
@@ -80,6 +84,7 @@ type Editor =
 type Drag = { kind: 'folder'; id: string } | { kind: 'item'; ids: string[]; from: string };
 
 const ORG_KEY = 'passtuck.org';
+const ONLINE_ONLY = new Set<View['kind']>(['team', 'log', 'trash', 'report', 'approvals', 'billing']);
 
 function hueOf(name: string): number {
   let hash = 0;
@@ -106,15 +111,22 @@ interface Props {
   invite: { id: string; token: string } | null;
   onInviteHandled: () => void;
   onLock: () => void;
+  onSignedIn: (s: Session) => void;
   onPasswordChanged: () => void;
   onSwitchAccount: (intent: AuthIntent) => void;
   openAccounts: string[];
 }
 
-export function Workspace({ session, invite, onInviteHandled, onLock, onPasswordChanged, onSwitchAccount, openAccounts }: Props) {
-  const [orgs, setOrgs] = useState<OrgInfo[] | null>(null);
+export function Workspace({ session, invite, onInviteHandled, onLock, onSignedIn, onPasswordChanged, onSwitchAccount, openAccounts }: Props) {
+  const cold = session.token === OFFLINE_TOKEN;
+  const offline = useOffline() || cold;
+  const [allOrgs, setOrgs] = useState<OrgInfo[] | null>(null);
+  const orgs = useMemo(() => (offline ? (allOrgs?.map(readOnlyOrg) ?? null) : allOrgs), [allOrgs, offline]);
   const [orgId, setOrgId] = useState<string | null>(null);
-  const [state, setState] = useState<OrgState | null>(null);
+  const [loaded, setState] = useState<OrgState | null>(null);
+  const state = useMemo(() => (offline && loaded ? readOnlyState(loaded) : loaded), [loaded, offline]);
+  const [mustSignIn, setMustSignIn] = useState(false);
+  const [attached, setAttached] = useState(false);
   const path = usePath();
   const view = useMemo<View>(() => {
     const r = parseRoute(path);
@@ -159,6 +171,7 @@ export function Workspace({ session, invite, onInviteHandled, onLock, onPassword
   const [editRequest, setEditRequest] = useState<string | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const toastTimer = useRef<number>();
+  const ready = useRef<Promise<void>>(Promise.resolve());
 
   const org = orgs?.find((o) => o.id === orgId) ?? null;
   const canCreateFolders = can(org, 'folders.create');
@@ -194,7 +207,69 @@ export function Workspace({ session, invite, onInviteHandled, onLock, onPassword
   );
 
   useEffect(() => {
+    let alive = true;
+    let detach = () => {};
+    const attach = () =>
+      attachOffline(session).then((off) => {
+        if (!alive) return off();
+        detach = off;
+        setAttached(true);
+      });
+    const onPref = () => {
+      detach();
+      detach = () => {};
+      setAttached(false);
+      if (offlineEnabled()) void attach();
+    };
+    ready.current = attach();
+    window.addEventListener('passtuck:offline-changed', onPref);
+    return () => {
+      alive = false;
+      detach();
+      window.removeEventListener('passtuck:offline-changed', onPref);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!attached || offline || !allOrgs) return;
+    const timer = window.setTimeout(() => void syncOffline(session).catch(() => {}), 3000);
+    return () => window.clearTimeout(timer);
+  }, [attached, offline, allOrgs, loaded, syncVersion, itemsVersion, favorites, session]);
+
+  useEffect(() => {
+    if (!offline || mustSignIn) return;
+    let alive = true;
+    let timer = 0;
+    const check = async () => {
+      if (cold) {
+        const next = await signInAgain(session);
+        if (!alive) return;
+        if (next === 'password') return setMustSignIn(true);
+        if (next !== 'offline') return onSignedIn(next);
+      } else if (await serverReachable()) {
+        if (!alive) return;
+        reportNetwork(true);
+        setSyncVersion((v) => v + 1);
+        return;
+      }
+      if (alive) timer = window.setTimeout(check, 10_000);
+    };
+    const soon = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(check, 1000);
+    };
+    timer = window.setTimeout(check, 5000);
+    window.addEventListener('online', soon);
+    return () => {
+      alive = false;
+      window.clearTimeout(timer);
+      window.removeEventListener('online', soon);
+    };
+  }, [offline, cold, mustSignIn, session, onSignedIn]);
+
+  useEffect(() => {
     (async () => {
+      await ready.current;
       let prefer: string | undefined;
       if (invite) {
         try {
@@ -263,6 +338,7 @@ export function Workspace({ session, invite, onInviteHandled, onLock, onPassword
   }, [state?.org.id]);
 
   async function toggleFavorite(itemId: string) {
+    if (offline) return flash(t('offline.readonly'));
     const on = !favorites.has(itemId);
     setFavorites((prev) => {
       const next = new Set(prev);
@@ -594,8 +670,9 @@ export function Workspace({ session, invite, onInviteHandled, onLock, onPassword
         />
       );
     if (org.twofaMissing) return <TwoFactorGate session={session} org={org} onDone={() => reloadOrgs()} />;
-    if (org.status === 'pending') return <PendingGate session={session} org={org} onRetry={() => reloadOrgs()} />;
+    if (org.status === 'pending') return <PendingGate org={org} onRetry={() => reloadOrgs()} />;
     if (!state) return <PageSkeleton />;
+    if (offline && ONLINE_ONLY.has(view.kind)) return <OnlineOnly onBack={() => setView({ kind: 'home' })} />;
     if (view.kind === 'team' && showTeam)
       return (
         <TeamView
@@ -1080,6 +1157,17 @@ export function Workspace({ session, invite, onInviteHandled, onLock, onPassword
                 </button>
               </div>
             )}
+            {offline && (
+              <div className={`offline-bar${mustSignIn ? ' ready' : ''}`} role="status">
+                <Icon name={mustSignIn ? 'check' : 'offline'} size={16} />
+                <span>{mustSignIn ? t('offline.back') : t('offline.bar')}</span>
+                {mustSignIn && (
+                  <button className="pill small" onClick={onLock}>
+                    {t('auth.signIn')}
+                  </button>
+                )}
+              </div>
+            )}
             {renderMain()}
           </main>
 
@@ -1273,11 +1361,22 @@ function TwoFactorGate({ session, org, onDone }: { session: Session; org: OrgInf
   );
 }
 
-function PendingGate({ session, org, onRetry }: { session: Session; org: OrgInfo; onRetry: () => void }) {
-  const [code, setCode] = useState('');
-  useEffect(() => {
-    fingerprint(session.publicKey).then(setCode);
-  }, [session.publicKey]);
+function OnlineOnly({ onBack }: { onBack: () => void }) {
+  return (
+    <div className="empty big">
+      <span className="empty-icon">
+        <Icon name="offline" size={40} />
+      </span>
+      <h2>{t('offline.sectionTitle')}</h2>
+      <p>{t('offline.sectionText')}</p>
+      <button className="pill" onClick={onBack}>
+        {t('common.back')}
+      </button>
+    </div>
+  );
+}
+
+function PendingGate({ org, onRetry }: { org: OrgInfo; onRetry: () => void }) {
   return (
     <div className="gate">
       <div className="card gate-card">
@@ -1286,11 +1385,6 @@ function PendingGate({ session, org, onRetry }: { session: Session; org: OrgInfo
         </span>
         <h2>{t('gate.pendingTitle')}</h2>
         <p className="note">{t('gate.pendingText', { org: org.name })}</p>
-        <p className="note">
-          {t('gate.yourCode')}
-          <br />
-          <code className="fingerprint">{code}</code>
-        </p>
         <button className="pill" onClick={onRetry}>
           <Icon name="refresh" size={16} /> {t('gate.retry')}
         </button>
