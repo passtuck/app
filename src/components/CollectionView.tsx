@@ -1,13 +1,14 @@
-import { itemSubtitle } from '../core/index.js';
-import { useEffect, useState, type ReactNode } from 'react';
+import { itemSubtitle, type ItemMeta } from '../core/index.js';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { api } from '../api';
-import { t, typeLabel } from '../i18n';
+import { useGradualList } from '../gradual';
+import { t, typeLabel, useLocale } from '../i18n';
 import type { Session } from '../session';
 import { byName, canIn, loadItems, revealSecret, type DecryptedItem, type OrgState, type ProjectNode } from '../workspace';
 import { SkeletonRows } from './Skeleton';
 import { Icon, type IconName } from './Icon';
 import { ItemDetails } from './ItemDetails';
-import { EntryIcon } from './CardVisual';
+import { ItemRow, type ItemRowActions } from './ItemRow';
 
 export interface Entry {
   item: DecryptedItem;
@@ -44,6 +45,16 @@ export function useAllItems(session: Session, state: OrgState, version: number) 
     };
   }, [state, version]);
   return entries;
+}
+
+function renderFlag(flag: string, meta: ItemMeta) {
+  if (flag === 'favorite')
+    return (
+      <span className="item-fav">
+        <Icon name="star" size={14} filled />
+      </span>
+    );
+  return <span className="item-type">{itemSubtitle(meta) || typeLabel(meta.type)}</span>;
 }
 
 export function matchEntry(state: OrgState, e: Entry, query: string): boolean {
@@ -99,7 +110,10 @@ export function CollectionView({
 }: Props) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [query, setQuery] = useState('');
-  const visible = (entries ?? []).filter((e) => !filter || matchEntry(state, e, query));
+  const locale = useLocale();
+  const visible = useMemo(() => (entries ?? []).filter((e) => !filter || matchEntry(state, e, query)), [entries, filter, state, query, locale]);
+  const list = useGradualList(visible.length);
+  const rowActions = useMemo<ItemRowActions>(() => ({ click: (_e, id) => setSelectedId(id) }), []);
   const selected = entries?.find((e) => e.item.id === selectedId) ?? null;
 
   useEffect(() => {
@@ -126,31 +140,25 @@ export function CollectionView({
             <input type="search" placeholder={t('coll.filter')} value={query} onChange={(e) => setQuery(e.target.value)} />
           </div>
         )}
-        <div className="items">
+        <div className="items" ref={list.box} onScroll={list.onScroll}>
           {entries === null && <SkeletonRows count={4} card />}
           {entries && visible.length === 0 && <div className="empty small">{entries.length ? t('project.nothingFound') : emptyTitle}</div>}
-          {visible.map((e, idx) => (
-            <button
+          {visible.slice(0, list.shown).map((e, idx) => (
+            <ItemRow
               key={e.item.id}
-              style={{ ['--i' as string]: Math.min(idx, 14) }}
-              className={`item${e.item.id === selectedId ? ' active' : ''}`}
-              onClick={() => setSelectedId(e.item.id)}
-            >
-              <EntryIcon meta={e.item.meta} />
-              <span className="item-text">
-                <span className="item-name">{e.item.meta.name}</span>
-                <span className="item-sub">{folderPath(state, e.project)}</span>
-              </span>
-              {e.aside ??
-                (favorites.has(e.item.id) ? (
-                  <span className="item-fav">
-                    <Icon name="star" size={14} filled />
-                  </span>
-                ) : (
-                  <span className="item-type">{itemSubtitle(e.item.meta) || typeLabel(e.item.meta.type)}</span>
-                ))}
-            </button>
+              id={e.item.id}
+              meta={e.item.meta}
+              index={idx}
+              mark={e.item.id === selectedId ? 'active' : ''}
+              sub={folderPath(state, e.project)}
+              locale={locale}
+              actions={rowActions}
+              flag={favorites.has(e.item.id) ? 'favorite' : ''}
+              renderFlag={renderFlag}
+              aside={e.aside}
+            />
           ))}
+          {list.spacer > 0 && <div aria-hidden="true" style={{ height: list.spacer }} />}
         </div>
       </section>
 

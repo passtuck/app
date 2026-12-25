@@ -1,4 +1,4 @@
-import { itemSubtitle } from '../core/index.js';
+import { itemSubtitle, type ItemMeta } from '../core/index.js';
 import { useEffect, useMemo, useRef, useState, type DragEvent, type MouseEvent } from 'react';
 import { api, errorMessage } from '../api';
 import type { Session } from '../session';
@@ -12,7 +12,9 @@ import { ItemDetails } from './ItemDetails';
 import { ItemEditor, type EditorValue } from './ItemEditor';
 import { RequestsDialog } from './RequestsDialog';
 import { EntryIcon } from './CardVisual';
-import { fmtDateTime, t, typeLabel } from '../i18n';
+import { ItemRow, type ItemRowActions } from './ItemRow';
+import { useGradualList } from '../gradual';
+import { fmtDateTime, t, typeLabel, useLocale } from '../i18n';
 import { Select } from './Select';
 import { Sheet, SheetActions } from './Sheet';
 import { EmptyHint } from './EmptyHint';
@@ -41,6 +43,28 @@ interface Props {
   knownTags: string[];
   editRequest: string | null;
   onEditRequestHandled: () => void;
+}
+
+function renderFlag(flag: string, meta: ItemMeta) {
+  if (flag === 'pending')
+    return (
+      <span className="item-flag pending" title={t('chg.pendingShort')}>
+        <Icon name="clock" size={15} />
+      </span>
+    );
+  if (flag === 'rotate')
+    return (
+      <span className="item-flag" title={t('project.needRotate')}>
+        <Icon name="alert" size={15} />
+      </span>
+    );
+  if (flag === 'favorite')
+    return (
+      <span className="item-fav" title={t('fav.title')}>
+        <Icon name="star" size={14} filled />
+      </span>
+    );
+  return <span className="item-type">{typeLabel(meta.type)}</span>;
 }
 
 type Editing = { value: EditorValue; isNew: boolean } | null;
@@ -105,12 +129,14 @@ export function ProjectView({
     if (syncToken) reload();
   }, [syncToken]);
 
+  const locale = useLocale();
+  const sorted = useMemo(() => [...(items ?? [])].sort(byName), [items]);
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return (items ?? [])
-      .filter((i) => !q || [i.meta.name, ...Object.values(i.meta.fields), ...(i.meta.tags ?? []).map((tag) => `#${tag}`)].some((f) => f.toLowerCase().includes(q)))
-      .sort(byName);
-  }, [items, query]);
+    if (!q) return sorted;
+    return sorted.filter((i) => [i.meta.name, ...Object.values(i.meta.fields), ...(i.meta.tags ?? []).map((tag) => `#${tag}`)].some((f) => f.toLowerCase().includes(q)));
+  }, [sorted, query]);
+  const list = useGradualList(visible.length);
 
   const selected = items?.find((i) => i.id === selectedId) ?? null;
   const moveTargets = state.projects.filter((p) => p.id !== project.id && p.key && canIn(p, 'create'));
@@ -180,6 +206,20 @@ export function ProjectView({
     }
     onItemDragStart(ids);
   }
+
+  const latest = useRef({ clickItem, dragItems, onItemDragEnd, visible });
+  latest.current = { clickItem, dragItems, onItemDragEnd, visible };
+  const rowActions = useMemo<ItemRowActions>(
+    () => ({
+      click: (e, id) => latest.current.clickItem(e, id),
+      dragStart: (e, id) => {
+        const item = latest.current.visible.find((i) => i.id === id);
+        if (item) latest.current.dragItems(e, item);
+      },
+      dragEnd: () => latest.current.onItemDragEnd(),
+    }),
+    [],
+  );
 
   useEffect(() => {
     if (items) onItemsLoaded(items);
@@ -326,7 +366,7 @@ export function ProjectView({
             <Icon name="plus" /> {t('project.addItem')}
           </button>
         )}
-        <div className="items">
+        <div className="items" ref={list.box} onScroll={list.onScroll}>
           {items === null && !error && <SkeletonRows count={4} card />}
           {items && visible.length === 0 && <div className={query ? 'empty small' : 'empty small d-only'}>{query ? t('project.nothingFound') : t('project.empty')}</div>}
           {items && items.length === 0 && !query && (
@@ -338,40 +378,23 @@ export function ProjectView({
               hint={t('m.tapHere')}
             />
           )}
-          {visible.map((i, idx) => (
-            <button
+          {visible.slice(0, list.shown).map((i, idx) => (
+            <ItemRow
               key={i.id}
-              style={{ ['--i' as string]: Math.min(idx, 14) }}
-              className={`item${multi ? (picked.has(i.id) ? ' picked' : '') : i.id === selectedId && !editing ? ' active' : ''}`}
-              aria-pressed={multi ? picked.has(i.id) : undefined}
-              onMouseDown={(e) => e.shiftKey && e.preventDefault()}
-              onClick={(e) => clickItem(e, i.id)}
+              id={i.id}
+              meta={i.meta}
+              index={idx}
+              mark={multi ? (picked.has(i.id) ? 'picked' : '') : i.id === selectedId && !editing ? 'active' : ''}
+              pressed={multi ? picked.has(i.id) : undefined}
               draggable={canDelete}
-              onDragStart={(e) => dragItems(e, i)}
-              onDragEnd={onItemDragEnd}
-            >
-              <EntryIcon meta={i.meta} />
-              <span className="item-text">
-                <span className="item-name">{i.meta.name}</span>
-                <span className="item-sub">{itemSubtitle(i.meta) || typeLabel(i.meta.type)}</span>
-              </span>
-              {i.pending ? (
-                <span className="item-flag pending" title={t('chg.pendingShort')}>
-                  <Icon name="clock" size={15} />
-                </span>
-              ) : i.rotateAfter ? (
-                <span className="item-flag" title={t('project.needRotate')}>
-                  <Icon name="alert" size={15} />
-                </span>
-              ) : favorites.has(i.id) ? (
-                <span className="item-fav" title={t('fav.title')}>
-                  <Icon name="star" size={14} filled />
-                </span>
-              ) : (
-                <span className="item-type">{typeLabel(i.meta.type)}</span>
-              )}
-            </button>
+              sub={itemSubtitle(i.meta) || typeLabel(i.meta.type)}
+              locale={locale}
+              actions={rowActions}
+              flag={i.pending ? 'pending' : i.rotateAfter ? 'rotate' : favorites.has(i.id) ? 'favorite' : ''}
+              renderFlag={renderFlag}
+            />
           ))}
+          {list.spacer > 0 && <div aria-hidden="true" style={{ height: list.spacer }} />}
         </div>
       </section>
 

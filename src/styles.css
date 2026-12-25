@@ -1017,6 +1017,9 @@ img.org-logo {
   animation: fade-up 0.28s var(--ease) both;
   animation-delay: calc(var(--i, 0) * 22ms);
 }
+.list-col .items > .item.still {
+  animation: none;
+}
 .item:active {
   transform: none;
 }
@@ -3993,6 +3996,26 @@ label.secret-confirm {
   align-items: center;
   gap: 0.5rem;
   font-weight: 600;
+}
+.gh-pill.ses-note {
+  max-width: 100%;
+  overflow: hidden;
+  border-color: transparent;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ses-note-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.35rem 0;
+}
+.ses-note-form input {
+  flex: 1 1 10rem;
+  width: auto;
+  height: 38px;
 }
 button.forgot-link {
   justify-self: center;

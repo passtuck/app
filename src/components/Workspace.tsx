@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, 
 import { api, ApiError, errorMessage, subscribeEvents, type OrgInfo } from '../api';
 import { APP_NAME, CLIPBOARD_CLEAR_MS } from '../config';
 import { copySecret } from '../hooks';
-import { t } from '../i18n';
+import { getLocale, t } from '../i18n';
 import { OFFLINE_TOKEN, reportNetwork, useOffline } from '../offline';
 import { offlineEnabled } from '../offlineStore';
 import { attachOffline, serverReachable, signInAgain, syncOffline } from '../offlineVault';
@@ -12,7 +12,6 @@ import { clearIcons, getShowIcons, IconContext, saveShowIcons } from '../siteIco
 import {
   createClient,
   createOrg,
-  byName,
   createProject,
   can,
   canIn,
@@ -49,8 +48,8 @@ import { LogView } from './LogView';
 import { ProjectView } from './ProjectView';
 import { OrgSwitcher } from './OrgSwitcher';
 import { SettingsPage } from './SettingsPage';
-import { EntryIcon } from './CardVisual';
 import { TeamView } from './TeamView';
+import { TreeItems } from './TreeItems';
 import { TwoFactorSetup } from './TwoFactorSetup';
 import { Tour } from './Tour';
 import { MobileNav } from './MobileNav';
@@ -887,32 +886,18 @@ export function Workspace({ session, invite, onInviteHandled, onLock, onSignedIn
           <div className="tree-items">
             {!items && <SkeletonRows count={2} compact />}
             {items && items.length === 0 && <div className="tree-empty">{t('ws.folderEmpty')}</div>}
-            {items &&
-              [...items].sort(byName).map((it) => (
-                <button
-                  key={it.id}
-                  className={`tree-item${activeItem === it.id ? ' active' : ''}${drag?.kind === 'item' && drag.ids.includes(it.id) ? ' dragging' : ''}`}
-                  onClick={() => setView({ kind: 'project', id: p.id, itemId: it.id })}
-                  draggable={canIn(p, 'delete')}
-                  onDragStart={(e) => {
-                    e.dataTransfer.setData('text/plain', it.meta.name);
-                    e.dataTransfer.effectAllowed = 'move';
-                    setDrag({ kind: 'item', ids: [it.id], from: p.id });
-                  }}
-                  onDragEnd={endDrag}
-                  title={it.meta.name}
-                >
-                  <EntryIcon meta={it.meta} size="sm" />
-                  <span className="tree-label">{it.meta.name}</span>
-                  {it.pending ? (
-                    <span className="tree-pending" title={t('chg.pendingShort')}>
-                      <Icon name="clock" size={13} />
-                    </span>
-                  ) : (
-                    it.rotateAfter && <Icon name="alert" size={13} />
-                  )}
-                </button>
-              ))}
+            {items && (
+              <TreeItems
+                items={items}
+                activeId={activeItem}
+                dragged={drag?.kind === 'item' ? drag.ids : null}
+                draggable={canIn(p, 'delete')}
+                locale={getLocale()}
+                onOpen={(itemId) => setView({ kind: 'project', id: p.id, itemId })}
+                onDrag={(itemId) => setDrag({ kind: 'item', ids: [itemId], from: p.id })}
+                onDragEnd={endDrag}
+              />
+            )}
           </div>
         )}
       </div>

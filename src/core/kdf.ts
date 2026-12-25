@@ -17,9 +17,26 @@ export const DEFAULT_KDF: KdfParams = {
 
 export const MIN_KDF = { memoryKiB: 19 * 1024, iterations: 2 } as const;
 
-export async function deriveMasterKey(password: string, saltB64: string, kdf: KdfParams): Promise<Uint8Array> {
+type MasterKeyRunner = (password: string, saltB64: string, kdf: KdfParams) => Promise<Uint8Array>;
+
+let runner: MasterKeyRunner | null = null;
+
+export function setMasterKeyRunner(next: MasterKeyRunner | null): void {
+  runner = next;
+}
+
+function checkKdf(kdf: KdfParams): void {
   if (kdf.alg !== 'argon2id') throw new Error(`Unsupported KDF: ${kdf.alg}`);
   if (!(kdf.memoryKiB >= MIN_KDF.memoryKiB && kdf.iterations >= MIN_KDF.iterations && kdf.parallelism >= 1)) throw new Error('weak_kdf');
+}
+
+export async function deriveMasterKey(password: string, saltB64: string, kdf: KdfParams): Promise<Uint8Array> {
+  checkKdf(kdf);
+  return (runner ?? computeMasterKey)(password, saltB64, kdf);
+}
+
+export async function computeMasterKey(password: string, saltB64: string, kdf: KdfParams): Promise<Uint8Array> {
+  checkKdf(kdf);
   return argon2id({
     password: password.normalize('NFKC'),
     salt: fromB64(saltB64),
