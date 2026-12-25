@@ -1,9 +1,9 @@
 import { ITEM_TYPES, TEMPLATES, type ItemType } from '../core/index.js';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api, errorMessage, UserError, type RequestRow } from '../api';
 import { copySecret } from '../hooks';
 import type { Session } from '../session';
-import { createRequestLink, decryptSubmission, saveItem, submittedItem, type ProjectNode, type Submission } from '../workspace';
+import { createRequestLink, decryptSubmission, importSubmission, type ProjectNode, type Submission } from '../workspace';
 import { Dialog } from './Dialog';
 import { Icon, type IconName } from './Icon';
 import { fmtDate, t, tp, typeLabel } from '../i18n';
@@ -29,6 +29,7 @@ export function RequestsDialog({
   const [link, setLink] = useState<string | null>(null);
   const [rows, setRows] = useState<RequestRow[]>([]);
   const [preview, setPreview] = useState<{ row: RequestRow; data: Submission } | null>(null);
+  const sent = useRef(new Set<string>());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -62,11 +63,7 @@ export function RequestsDialog({
   const importAll = () =>
     run(async () => {
       if (!preview) return;
-      for (const it of preview.data.items) {
-        if (!TEMPLATES[it.type]) continue;
-        await saveItem(session, project, { id: crypto.randomUUID(), ...submittedItem(it, preview.data.comment) }, { isNew: true, rotated: false });
-      }
-      await api.closeRequest(session.token, preview.row.id, 'imported');
+      await importSubmission(session, project, preview.row, preview.data, sent.current);
       setPreview(null);
       await reload();
       onImported();

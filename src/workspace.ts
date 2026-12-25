@@ -13,6 +13,7 @@ import {
   splitFields,
   splitPasskeys,
   cardSummary,
+  TEMPLATES,
   type ImportedItem,
   type ItemMeta,
   type ItemSecret,
@@ -180,8 +181,9 @@ export async function updateProject(s: Session, state: OrgState, id: string, nam
   await api.updateProject(s.token, id, await encryptJSON(state.orgKey.key, { name }, aad.project(id)), clientId);
 }
 
-export const byName = (a: { meta: { name: string } }, b: { meta: { name: string } }) =>
-  a.meta.name.localeCompare(b.meta.name, undefined, { sensitivity: 'base', numeric: true });
+const nameOrder = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true });
+
+export const byName = (a: { meta: { name: string } }, b: { meta: { name: string } }) => nameOrder.compare(a.meta.name, b.meta.name);
 
 export async function loadItems(s: Session, project: ProjectNode): Promise<DecryptedItem[]> {
   const rows = await api.items(s.token, project.id);
@@ -278,6 +280,30 @@ export async function decryptSubmission(project: ProjectNode, r: RequestRow): Pr
   pkcs8.fill(0);
   const data = await unseal(privateKey, r.submission!, aad.requestSubmission(r.id));
   return JSON.parse(new TextDecoder().decode(data)) as Submission;
+}
+
+export async function submittedId(sealed: string, n: number): Promise<string> {
+  const seed = new TextEncoder().encode(sealed);
+  const data = new Uint8Array(8 + seed.length);
+  new DataView(data.buffer).setBigUint64(0, BigInt(n));
+  data.set(seed, 8);
+  const b = new Uint8Array(await crypto.subtle.digest('SHA-256', data)).slice(0, 16);
+  b[6] = (b[6]! & 0x0f) | 0x40;
+  b[8] = (b[8]! & 0x3f) | 0x80;
+  const h = [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}
+
+export async function importSubmission(s: Session, project: ProjectNode, row: RequestRow, data: Submission, sent: Set<string>): Promise<void> {
+  const there = new Set((await api.items(s.token, project.id)).map((i) => i.id));
+  const items = data.items.filter((it) => TEMPLATES[it.type]);
+  for (const [n, it] of items.entries()) {
+    const id = await submittedId(row.submission!, n);
+    if (there.has(id) || sent.has(id)) continue;
+    await saveItem(s, project, { id, ...submittedItem(it, data.comment) }, { isNew: true, rotated: false });
+    sent.add(id);
+  }
+  await api.closeRequest(s.token, row.id, 'imported');
 }
 
 export function submittedItem(it: Submission['items'][number], comment?: string): { meta: ItemMeta; secret: ItemSecret } {

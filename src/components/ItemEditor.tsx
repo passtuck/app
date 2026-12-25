@@ -25,7 +25,7 @@ interface Props {
   onScanTotp?: (draft: EditorValue) => Promise<string | null>;
 }
 
-export const cleanTag = (s: string) => s.replace(/^#+/, '').replace(/[s,]+/g, ' ').trim().slice(0, 30);
+export const cleanTag = (s: string) => s.replace(/^#+/, '').replace(/[\s,]+/g, ' ').trim().slice(0, 30);
 
 export function ItemEditor({ initial, isNew, saving, onSave, onCancel, knownTags = [], onScanTotp }: Props) {
   const [type, setType] = useState<ItemType>(initial.meta.type);
