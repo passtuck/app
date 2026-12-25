@@ -348,6 +348,7 @@ export interface SessionInfo {
   createdAt: string;
   lastSeenAt: string;
   current: boolean;
+  label?: string | null;
 }
 
 export interface Credentials {
@@ -507,6 +508,7 @@ export const api = {
   }) => request<{ ok: true }>('POST', '/api/auth/recover/complete', { body }),
   sessions: (token: T) => request<SessionInfo[]>('GET', '/api/sessions', { token }),
   revokeSession: (token: T, id: string) => request<{ ok: true }>('DELETE', `/api/sessions/${id}`, { token }),
+  labelSession: (token: T, id: string, label: string) => request<{ ok: true }>('PUT', `/api/sessions/${id}/label`, { token, body: { label } }),
   revokeOtherSessions: (token: T, keepDevice?: string) =>
     request<{ ok: true; count: number }>('POST', '/api/sessions/revoke-others', { token, body: { keepDevice } }),
   extensionSession: (token: T) =>

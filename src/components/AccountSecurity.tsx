@@ -241,6 +241,9 @@ export function SessionsBlock({ session }: { session: Session }) {
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
 
+  const [noting, setNoting] = useState<string | null>(null);
+  const [note, setNote] = useState('');
+
   const load = () =>
     api
       .sessions(session.token)
@@ -266,6 +269,22 @@ export function SessionsBlock({ session }: { session: Session }) {
     }
   }
 
+  async function saveNote(id: string) {
+    setBusy(id);
+    setError(null);
+    setMessage(null);
+    try {
+      await api.labelSession(session.token, id, note.trim());
+      await load();
+      setNoting(null);
+      setMessage(t('ses.noteSaved'));
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(null);
+    }
+  }
+
   async function revokeOthers() {
     if (!(await confirmAction(t('ses.othersText'), { title: t('ses.othersTitle'), confirmLabel: t('ses.othersConfirm'), danger: true }))) return;
     setBusy('all');
@@ -275,15 +294,13 @@ export function SessionsBlock({ session }: { session: Session }) {
       const keep = (await getUnlock(session.email))?.deviceId;
       const r = await api.revokeOtherSessions(session.token, keep);
       await load();
-      setMessage(tp('ses.othersDone', r.count));
+      setMessage(r.count ? tp('ses.othersDone', r.count) : t('ses.othersLocked'));
     } catch (e) {
       setError(errorMessage(e));
     } finally {
       setBusy(null);
     }
   }
-
-  const others = (list ?? []).filter((s) => !s.current).length;
 
   return (
     <>
@@ -301,14 +318,51 @@ export function SessionsBlock({ session }: { session: Session }) {
                 <span className="ses-title">
                   {agent.name}
                   {s.current && <span className="gh-pill on">{t('ses.current')}</span>}
+                  {s.label && noting !== s.id && <span className="gh-pill ses-note">{s.label}</span>}
                 </span>
+                {noting === s.id && (
+                  <form
+                    className="ses-note-form"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      saveNote(s.id);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key !== 'Escape') return;
+                      e.stopPropagation();
+                      setNoting(null);
+                    }}
+                  >
+                    <input autoFocus maxLength={40} value={note} onChange={(e) => setNote(e.target.value)} placeholder={t('ses.notePh')} aria-label={t('ses.note')} />
+                    <button type="submit" className="primary pill" disabled={busy !== null}>
+                      {t('common.save')}
+                    </button>
+                    <button type="button" className="pill" onClick={() => setNoting(null)}>
+                      {t('common.cancel')}
+                    </button>
+                  </form>
+                )}
                 <span className="gh-note">
                   {[s.ip, s.current ? t('ses.activeNow') : t('ses.lastSeen', { date: fmtDateTime(s.lastSeenAt) }), t('ses.since', { date: fmtDateTime(s.createdAt) })]
                     .filter(Boolean)
                     .join(' · ')}
                 </span>
               </span>
-              {!s.current && (
+              {noting !== s.id && (
+                <button
+                  className="icon-btn"
+                  disabled={busy !== null}
+                  onClick={() => {
+                    setNoting(s.id);
+                    setNote(s.label ?? '');
+                  }}
+                  title={t('ses.note')}
+                  aria-label={t('ses.note')}
+                >
+                  <Icon name="tag" size={16} />
+                </button>
+              )}
+              {!s.current && noting !== s.id && (
                 <button className="pill" disabled={busy !== null} onClick={() => revoke(s)}>
                   {t('ses.revoke')}
                 </button>
@@ -319,7 +373,7 @@ export function SessionsBlock({ session }: { session: Session }) {
       </div>
       {list && (
         <div>
-          <button className="pill danger" disabled={busy !== null || others === 0} onClick={revokeOthers}>
+          <button className="pill danger" disabled={busy !== null} onClick={revokeOthers}>
             <Icon name="logout" size={15} /> {t('ses.revokeOthers')}
           </button>
         </div>
